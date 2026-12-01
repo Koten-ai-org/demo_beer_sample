@@ -62,6 +62,7 @@ def _overlay_client_env() -> None:
         ("ZEUS_MODE", "ZEUS_CLIENT_MODE"),
         ("LLM_BASE_URL", "ZEUS_CLIENT_LLM_BASE_URL"),
         ("LLM_MODEL", "ZEUS_CLIENT_LLM_MODEL"),
+        ("LLM_REASONING_EFFORT", "ZEUS_CLIENT_LLM_REASONING_EFFORT"),
     )
     for src, dst in pairs:
         val = (os.environ.get(src) or "").strip()
