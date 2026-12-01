@@ -19,7 +19,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-`requirements.txt` installs FastAPI, uvicorn, python-dotenv, and `kotenai-zeus-client` (the `zeus_client_python` package) from PyPI at `kotenai-zeus-client>=2.5.3,<2.6`.
+`requirements.txt` installs FastAPI, uvicorn, python-dotenv, and `kotenai-zeus-client` (the `zeus_client_python` package) from PyPI at `kotenai-zeus-client>=2.5.6,<2.6`.
 
 3. Set `LLM_API_KEY` in `.env`. This step is required. Leave `config.json` `llm.api_key_env` as the name `LLM_API_KEY`. `LLM_BASE_URL` defaults to `https://api.x.ai/v1` and `LLM_MODEL` to `grok-4.5-latest`. Other provider base URLs are in the Env section. `ZEUS_AUTH_MODE` defaults to `basic`. Set `ZEUS_USERNAME` and `ZEUS_PASSWORD` for basic auth. For bearer auth, set `ZEUS_AUTH_MODE` to `bearer` and set `ZEUS_BEARER_TOKEN`.
 
@@ -90,6 +90,7 @@ Cards use `name`. A Pour result shows the fields the question asked for, includi
 | `LLM_BASE_URL` | `https://api.x.ai/v1` | Provider base URL. Values are below |
 | `LLM_API_KEY` | | **Required.** The sample works only after this is set in `.env`. `llm.api_key_env` stays the name `LLM_API_KEY` |
 | `LLM_MODEL` | `grok-4.5-latest` | Model for the provider in `LLM_BASE_URL` |
+| `LLM_REASONING_EFFORT` | `low` | An empty value leaves the client default low |
 
 `config.json` stores `ZEUS_AUTH_MODE`, `ZEUS_USERNAME`, and `ZEUS_MODE` for auth mode, user, and Zeus mode. Startup fills those from the environment before the client reads the file.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,8 +70,18 @@ def test_env_contract_names_the_beer_user_and_keeps_the_password_empty() -> None
     assert config["llm"]["base_url"] == "LLM_BASE_URL"
     assert config["llm"]["model"] == "LLM_MODEL"
     assert config["llm"]["api_key_env"] == "LLM_API_KEY"
+    assert "reasoning_effort" not in config["llm"]
+    assert "LLM_REASONING_EFFORT" not in example
     assert config["client_floor"] == "client-floor-6.1"
     assert config["settings"]["durable_sessions"] is False
+    requirements = _text("requirements.txt")
+    assert "kotenai-zeus-client>=2.5.6,<2.6" in requirements
+    assert "kotenai-zeus-client>=2.5.3" not in requirements
+    readme = _text("README.md")
+    after_model = readme.split("| `LLM_MODEL` |", 1)[1].splitlines()
+    assert after_model[1].startswith("| `LLM_REASONING_EFFORT` |")
+    assert "`low`" in after_model[1]
+    assert "empty" in after_model[1].lower()
 
 
 def test_pour_reports_a_missing_catalog_and_syncs_the_scope_file() -> None:
@@ -417,3 +428,75 @@ def test_detail_routes_stay_rewind_off(monkeypatch) -> None:
     again = client.get("/api/beer/duvel")
     assert "trace" not in again.json()
     assert len(calls) == 3
+
+
+# Overlay assigns these directly. Record them with monkeypatch before the call
+# so teardown restores keys the function creates.
+_OVERLAY_WRITES = (
+    "ZEUS_CLIENT_URL",
+    "ZEUS_CLIENT_AUTH_MODE",
+    "ZEUS_CLIENT_USERNAME",
+    "ZEUS_CLIENT_BUCKET",
+    "ZEUS_CLIENT_SCOPE",
+    "ZEUS_CLIENT_COLLECTION",
+    "ZEUS_CLIENT_MODE",
+    "ZEUS_CLIENT_LLM_BASE_URL",
+    "ZEUS_CLIENT_LLM_MODEL",
+    "ZEUS_CLIENT_LLM_REASONING_EFFORT",
+    "ZEUS_CLIENT_CHAT_REQUESTS_DIR",
+)
+
+
+def _track_env(monkeypatch, *names: str) -> None:
+    for name in names:
+        if name in os.environ:
+            monkeypatch.setenv(name, os.environ[name])
+        else:
+            monkeypatch.setenv(name, "")
+            monkeypatch.delenv(name, raising=False)
+
+
+def test_reasoning_effort_overlay(monkeypatch) -> None:
+    from main import _overlay_client_env
+
+    _track_env(monkeypatch, "LLM_REASONING_EFFORT", *_OVERLAY_WRITES)
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    monkeypatch.setenv("ZEUS_CLIENT_LLM_REASONING_EFFORT", "")
+    _overlay_client_env()
+    assert os.environ["ZEUS_CLIENT_LLM_REASONING_EFFORT"] == "high"
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "")
+    monkeypatch.delenv("ZEUS_CLIENT_LLM_REASONING_EFFORT", raising=False)
+    _overlay_client_env()
+    assert "ZEUS_CLIENT_LLM_REASONING_EFFORT" not in os.environ
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    monkeypatch.setenv("ZEUS_CLIENT_LLM_REASONING_EFFORT", "medium")
+    _overlay_client_env()
+    assert os.environ["ZEUS_CLIENT_LLM_REASONING_EFFORT"] == "medium"
+
+
+def test_reasoning_effort_config(tmp_path: Path) -> None:
+    from zeus_client.config import load_runtime_config
+
+    data = json.loads(_text("config.json"))
+    assert "reasoning_effort" not in data["llm"]
+    data["zeus"]["auth_mode"] = "basic"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    omitted = load_runtime_config(path, profile="development", env={})
+    assert omitted.llm.reasoning_effort == "low"
+
+    data["llm"]["reasoning_effort"] = "medium"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    from_file = load_runtime_config(path, profile="development", env={})
+    assert from_file.llm.reasoning_effort == "medium"
+
+    from_env = load_runtime_config(
+        path,
+        profile="development",
+        env={"ZEUS_CLIENT_LLM_REASONING_EFFORT": "high"},
+    )
+    assert from_env.llm.reasoning_effort == "high"
