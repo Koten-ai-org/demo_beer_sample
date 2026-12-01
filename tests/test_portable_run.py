@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 from pathlib import Path
@@ -431,102 +430,73 @@ def test_detail_routes_stay_rewind_off(monkeypatch) -> None:
     assert len(calls) == 3
 
 
-_REASONING_ENV = ("LLM_REASONING_EFFORT", "ZEUS_CLIENT_LLM_REASONING_EFFORT")
+# Overlay assigns these directly. Record them with monkeypatch before the call
+# so teardown restores keys the function creates.
+_OVERLAY_WRITES = (
+    "ZEUS_CLIENT_URL",
+    "ZEUS_CLIENT_AUTH_MODE",
+    "ZEUS_CLIENT_USERNAME",
+    "ZEUS_CLIENT_BUCKET",
+    "ZEUS_CLIENT_SCOPE",
+    "ZEUS_CLIENT_COLLECTION",
+    "ZEUS_CLIENT_MODE",
+    "ZEUS_CLIENT_LLM_BASE_URL",
+    "ZEUS_CLIENT_LLM_MODEL",
+    "ZEUS_CLIENT_LLM_REASONING_EFFORT",
+    "ZEUS_CLIENT_CHAT_REQUESTS_DIR",
+)
 
 
-def _isolate_reasoning_env(monkeypatch, **pinned: str) -> dict[str, str | None]:
-    """Drop reasoning env for one case. Overlay writes os.environ directly."""
-    saved = {name: os.environ.get(name) for name in _REASONING_ENV}
-    for name in _REASONING_ENV:
-        monkeypatch.delenv(name, raising=False)
-    for name, value in pinned.items():
-        monkeypatch.setenv(name, value)
-    return saved
-
-
-def _restore_reasoning_env(saved: dict[str, str | None]) -> None:
-    for name, previous in saved.items():
-        if previous is None:
-            os.environ.pop(name, None)
+def _track_env(monkeypatch, *names: str) -> None:
+    for name in names:
+        if name in os.environ:
+            monkeypatch.setenv(name, os.environ[name])
         else:
-            os.environ[name] = previous
+            monkeypatch.setenv(name, "")
+            monkeypatch.delenv(name, raising=False)
 
 
-def _close_runtime(rt: object) -> None:
-    aclose = getattr(rt, "aclose", None)
-    if aclose is not None:
-        asyncio.run(aclose())
-
-
-def test_llm_reasoning_effort_is_runtime_reasoning_effort(monkeypatch) -> None:
-    from main import _build_runtime
-
-    saved = _isolate_reasoning_env(monkeypatch, LLM_REASONING_EFFORT="high")
-    try:
-        rt = _build_runtime()
-        try:
-            assert os.environ["ZEUS_CLIENT_LLM_REASONING_EFFORT"] == "high"
-            assert rt.config.llm.reasoning_effort == "high"
-        finally:
-            _close_runtime(rt)
-    finally:
-        _restore_reasoning_env(saved)
-
-
-def test_config_reasoning_effort_is_used_when_env_is_empty(monkeypatch, tmp_path: Path) -> None:
+def test_reasoning_effort_overlay(monkeypatch) -> None:
     from main import _overlay_client_env
-    from zeus_client import ZeusRuntime
 
-    saved = _isolate_reasoning_env(monkeypatch, LLM_REASONING_EFFORT="")
-    try:
-        data = json.loads(_text("config.json"))
-        assert "reasoning_effort" not in data["llm"]
-        data["zeus"]["auth_mode"] = "basic"
-        data["llm"]["reasoning_effort"] = "medium"
-        path = tmp_path / "config.json"
-        path.write_text(json.dumps(data), encoding="utf-8")
-        _overlay_client_env()
-        assert "ZEUS_CLIENT_LLM_REASONING_EFFORT" not in os.environ
-        rt = ZeusRuntime.from_config(path, profile="development")
-        try:
-            assert rt.config.llm.reasoning_effort == "medium"
-        finally:
-            _close_runtime(rt)
-    finally:
-        _restore_reasoning_env(saved)
+    _track_env(monkeypatch, "LLM_REASONING_EFFORT", *_OVERLAY_WRITES)
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    monkeypatch.setenv("ZEUS_CLIENT_LLM_REASONING_EFFORT", "")
+    _overlay_client_env()
+    assert os.environ["ZEUS_CLIENT_LLM_REASONING_EFFORT"] == "high"
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "")
+    monkeypatch.delenv("ZEUS_CLIENT_LLM_REASONING_EFFORT", raising=False)
+    _overlay_client_env()
+    assert "ZEUS_CLIENT_LLM_REASONING_EFFORT" not in os.environ
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    monkeypatch.setenv("ZEUS_CLIENT_LLM_REASONING_EFFORT", "medium")
+    _overlay_client_env()
+    assert os.environ["ZEUS_CLIENT_LLM_REASONING_EFFORT"] == "medium"
 
 
-def test_omitted_reasoning_effort_stays_low(monkeypatch) -> None:
-    from main import _build_runtime
+def test_reasoning_effort_config(tmp_path: Path) -> None:
+    from zeus_client.config import load_runtime_config
 
-    saved = _isolate_reasoning_env(monkeypatch)
-    try:
-        config = json.loads(_text("config.json"))
-        assert "reasoning_effort" not in config["llm"]
-        rt = _build_runtime()
-        try:
-            assert "ZEUS_CLIENT_LLM_REASONING_EFFORT" not in os.environ
-            assert rt.config.llm.reasoning_effort == "low"
-        finally:
-            _close_runtime(rt)
-    finally:
-        _restore_reasoning_env(saved)
+    data = json.loads(_text("config.json"))
+    assert "reasoning_effort" not in data["llm"]
+    data["zeus"]["auth_mode"] = "basic"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
 
+    omitted = load_runtime_config(path, profile="development", env={})
+    assert omitted.llm.reasoning_effort == "low"
 
-def test_set_client_reasoning_effort_is_not_overwritten(monkeypatch) -> None:
-    from main import _build_runtime
+    data["llm"]["reasoning_effort"] = "medium"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    from_file = load_runtime_config(path, profile="development", env={})
+    assert from_file.llm.reasoning_effort == "medium"
 
-    saved = _isolate_reasoning_env(
-        monkeypatch,
-        LLM_REASONING_EFFORT="high",
-        ZEUS_CLIENT_LLM_REASONING_EFFORT="medium",
+    from_env = load_runtime_config(
+        path,
+        profile="development",
+        env={"ZEUS_CLIENT_LLM_REASONING_EFFORT": "high"},
     )
-    try:
-        rt = _build_runtime()
-        try:
-            assert os.environ["ZEUS_CLIENT_LLM_REASONING_EFFORT"] == "medium"
-            assert rt.config.llm.reasoning_effort == "medium"
-        finally:
-            _close_runtime(rt)
-    finally:
-        _restore_reasoning_env(saved)
+    assert from_env.llm.reasoning_effort == "high"
