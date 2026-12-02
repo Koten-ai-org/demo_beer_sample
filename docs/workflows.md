@@ -174,13 +174,13 @@ The job has `contents: write`. It asks `gh release view` for the version tag. An
 ## Same checks against an image on your machine
 
 ```bash
-docker build -t demo-beer-sample:0.1.1 .
+docker build -t demo-beer-sample:0.1.3 .
 docker run -d --name beer-release-ui -p 8090:8090 \
   -e HOST=0.0.0.0 -e PORT=8090 \
   -e ZEUS_URL=http://127.0.0.1:9 \
   -e ZEUS_USERNAME=tester_beer -e ZEUS_PASSWORD= \
   -e LLM_API_KEY= \
-  demo-beer-sample:0.1.1
+  demo-beer-sample:0.1.3
 E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e
 docker rm -f beer-release-ui
 ```
