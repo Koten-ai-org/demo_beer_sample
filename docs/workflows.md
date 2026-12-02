@@ -122,7 +122,7 @@ The `ui` job is the stubbed suite. The runner has no Zeus and no LLM key.
 
 ## Release
 
-`.github/workflows/release.yml` runs on every tag push. The `version` job reads `FastAPI(title="Beer catalog UI", version="...")` from `main.py` and fails when the tag is any other string. Later jobs tag the image `demo-beer-sample:<version>`.
+`.github/workflows/release.yml` runs on every tag push. The `version` job reads `FastAPI(title="Beer catalog UI", version="...")` from `main.py` and fails when the tag is any other string. The `browser` job tags the image `demo-beer-sample:<version>` and builds it once.
 
 The `secrets` job reads four repository secrets and writes two outputs. It does not print the values.
 
@@ -133,63 +133,59 @@ The `secrets` job reads four repository secrets and writes two outputs. It does 
 
 `ZEUS_URL` has to be a public `:8080` URL the runner can open. A Zeus process on a laptop is not that URL.
 
-`unit` and `image` start after `version` succeeds. `live` and `pour` start after `version` and `secrets`. Each of `image`, `live`, and `pour` builds the image on its own runner.
+`unit` starts after `version` succeeds. `browser` starts after `version` succeeds and `secrets` has finished. When `secrets` itself fails, `browser` still runs the stubbed image checks. The live and Pour steps stay skipped in that case.
 
-### Image job
+### Browser job
 
-Timeout 30 minutes. The container publishes `8090:8090`. Its environment matches `.env.example` with an empty LLM key and `ZEUS_URL=http://127.0.0.1:9`, so catalog sync fails inside the container and Pour stays off. The job curls `/healthz` for up to 180 seconds. On a miss it prints `docker logs` and fails.
+Timeout 100 minutes. The runner installs Chromium, builds the image, and drives the page on `http://127.0.0.1:8090`.
 
-Playwright on the runner then runs the stubbed suite:
+The stubbed container is `beer-release-ui`. It publishes `8090:8090`. Its environment matches `.env.example` with an empty LLM key and `ZEUS_URL=http://127.0.0.1:9`, so catalog sync fails inside the container and Pour stays off. The job curls `/healthz` for up to 180 seconds. On a miss it prints `docker logs` and fails.
+
+Playwright on the runner then runs the stubbed suite. That step is limited to 20 minutes:
 
 ```bash
 E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e
 ```
 
-The browser stubs `/api/*`, so this job checks the image: the process binds `8090`, `/healthz` answers, and `static/` is in the image. A failure uploads `playwright-image-traces`. The container is removed at the end of the job.
+The browser stubs `/api/*`, so this pass checks the image: the process binds `8090`, `/healthz` answers, and `static/` is in the image. A failure uploads `playwright-image-traces`. The container is removed before the Zeus suite.
 
-### Live job
-
-The job is skipped when `secrets.live` is not `true`. Timeout 30 minutes. The container uses `--network host` and receives `ZEUS_URL`, `ZEUS_USERNAME`, and `ZEUS_PASSWORD` from the runner environment. `LLM_API_KEY` is empty. Host networking lets the container open the same Zeus URL the runner can open.
-
-After `/healthz`, the job runs:
+When `secrets.live` is `true`, the job starts `beer-release-zeus` with `--network host` and passes `ZEUS_URL`, `ZEUS_USERNAME`, and `ZEUS_PASSWORD`. `LLM_API_KEY` is passed through when `secrets.pour` is `true`. Otherwise the container receives an empty key. Host networking lets the container open the same Zeus URL the runner can open. After `/healthz`, the live suite runs with a 20 minute limit:
 
 ```bash
 E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e -m live
 ```
 
-A failure uploads `playwright-live-traces`.
+A failure uploads `playwright-live-traces` and fails `browser`.
 
-### Pour job
-
-The job is skipped unless the live secrets and `LLM_API_KEY` are all set. Timeout 40 minutes. The container is the live container plus `LLM_API_KEY`. The command is:
+When `secrets.pour` is `true` and the live suite passed, the same container runs Pour. That step has `continue-on-error` and a 35 minute limit:
 
 ```bash
 E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e -m pour
 ```
 
-A failure uploads `playwright-pour-traces`. This job is not required for the GitHub release.
+A failure uploads `playwright-pour-traces`. The step failure leaves `browser` successful. The Zeus container is removed at the end of the job.
 
 ### Publish job
 
-`publish` runs when `version`, `unit`, and `image` succeeded, and `live` succeeded or was skipped. A skipped live job means the Zeus secrets were absent. A failed live job stops the release. A failed or skipped Pour job does not.
+`publish` runs when `version`, `secrets`, `unit`, and `browser` all succeeded. `secrets` has to succeed even when its `live` output is `false`. A failed `secrets` job leaves the live suite unrun, and that gap does not count as a skipped live check. `browser` succeeds when the stubbed checks passed and any live checks that were required passed. A Pour failure stays on the Pour step and leaves `browser` green.
 
 The job has `contents: write`. It asks `gh release view` for the version tag. An existing release is left as it is, notes included. A missing release is created with `gh release create --title <version> --generate-notes`.
 
 ## Same checks against an image on your machine
 
 ```bash
-docker build -t demo-beer-sample:0.1.2 .
+docker build -t demo-beer-sample:0.1.1 .
 docker run -d --name beer-release-ui -p 8090:8090 \
   -e HOST=0.0.0.0 -e PORT=8090 \
   -e ZEUS_URL=http://127.0.0.1:9 \
   -e ZEUS_USERNAME=tester_beer -e ZEUS_PASSWORD= \
   -e LLM_API_KEY= \
-  demo-beer-sample:0.1.2
+  demo-beer-sample:0.1.1
 E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e
 docker rm -f beer-release-ui
 ```
 
-Use the version from `main.py` in the image tag. For a live pass, point `ZEUS_URL` at a public `:8080` the container can reach and run `python -m pytest e2e -m live`. Add `LLM_API_KEY` and run `python -m pytest e2e -m pour`.
+Use the version from `main.py` in the image tag. For a live pass, stop that container, start another with `--network host` and `ZEUS_URL` pointed at a public `:8080` the container can reach, and run `python -m pytest e2e -m live`. Add `LLM_API_KEY` and run `python -m pytest e2e -m pour`.
 
 ## Files
 
@@ -205,4 +201,4 @@ Use the version from `main.py` in the image tag. For a live pass, point `ZEUS_UR
 | `e2e/nav.py` | Waits until a list or a Pour finishes |
 | `e2e/pytest.ini` | Chromium, markers, failure traces |
 | `.github/workflows/ci.yml` | Pull requests and `main` |
-| `.github/workflows/release.yml` | Tag, image, live Zeus, Pour, GitHub release |
+| `.github/workflows/release.yml` | Tag, one image build, stubbed and live checks, Pour, GitHub release |

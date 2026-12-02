@@ -76,10 +76,11 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest tests
 
-  image:
-    needs: version
+  browser:
+    needs: [version, secrets]
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -99,7 +100,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: docker build -t "demo-beer-sample:${VERSION}" .
-      - name: Start the image
+      - name: Start the stubbed image
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -118,7 +119,7 @@ jobs:
             -e LLM_API_KEY= \
             -e LLM_MODEL=grok-4.5-latest \
             "demo-beer-sample:${VERSION}"
-      - name: Wait for the page
+      - name: Wait for the stubbed page
         run: |
           ok=0
           for _ in $(seq 1 90); do
@@ -133,122 +134,36 @@ jobs:
             exit 1
           fi
       - name: Stubbed browser checks against the image
-        run: E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e
+        id: stubbed
+        timeout-minutes: 20
+        run: |
+          rm -rf e2e-results
+          E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: steps.stubbed.outcome == 'failure'
         with:
           name: playwright-image-traces
           path: e2e-results
           if-no-files-found: ignore
-      - name: Stop the page
+      - name: Stop the stubbed page
         if: always()
         run: docker rm -f beer-release-ui >/dev/null 2>&1 || true
-
-  live:
-    needs: [version, secrets]
-    if: needs.secrets.outputs.live == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
-      - run: python -m pip install -r requirements-dev.txt
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('requirements-dev.txt') }}
-      - run: python -m playwright install --with-deps chromium
-      - name: Build the image
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: docker build -t "demo-beer-sample:${VERSION}" .
       - name: Start the image against Zeus
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-          ZEUS_URL: ${{ secrets.ZEUS_URL }}
-          ZEUS_USERNAME: ${{ secrets.ZEUS_USERNAME }}
-          ZEUS_PASSWORD: ${{ secrets.ZEUS_PASSWORD }}
-        run: |
-          docker run -d --name beer-release-live --network host \
-            -e HOST=0.0.0.0 \
-            -e PORT=8090 \
-            -e ZEUS_URL \
-            -e ZEUS_USERNAME \
-            -e ZEUS_PASSWORD \
-            -e ZEUS_BUCKET=beer-sample \
-            -e ZEUS_SCOPE=_default \
-            -e ZEUS_COLLECTION=_default \
-            -e ZEUS_MODE=analytics \
-            -e ZEUS_AUTH_MODE=basic \
-            -e LLM_BASE_URL=https://api.x.ai/v1 \
-            -e LLM_API_KEY= \
-            -e LLM_MODEL=grok-4.5-latest \
-            "demo-beer-sample:${VERSION}"
-      - name: Wait for the page
-        run: |
-          ok=0
-          for _ in $(seq 1 90); do
-            if curl -fsS http://127.0.0.1:8090/healthz >/dev/null; then
-              ok=1
-              break
-            fi
-            sleep 2
-          done
-          if [ "${ok}" != 1 ]; then
-            docker logs beer-release-live
-            exit 1
-          fi
-      - name: Live catalog checks
-        run: E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e -m live
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-live-traces
-          path: e2e-results
-          if-no-files-found: ignore
-      - name: Stop the page
-        if: always()
-        run: docker rm -f beer-release-live >/dev/null 2>&1 || true
-
-  pour:
-    needs: [version, secrets]
-    if: needs.secrets.outputs.pour == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
-      - run: python -m pip install -r requirements-dev.txt
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('requirements-dev.txt') }}
-      - run: python -m playwright install --with-deps chromium
-      - name: Build the image
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: docker build -t "demo-beer-sample:${VERSION}" .
-      - name: Start the image with the LLM key
+        if: success() && needs.secrets.outputs.live == 'true'
         env:
           VERSION: ${{ needs.version.outputs.version }}
           ZEUS_URL: ${{ secrets.ZEUS_URL }}
           ZEUS_USERNAME: ${{ secrets.ZEUS_USERNAME }}
           ZEUS_PASSWORD: ${{ secrets.ZEUS_PASSWORD }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          POUR: ${{ needs.secrets.outputs.pour }}
         run: |
-          docker run -d --name beer-release-pour --network host \
+          if [ "${POUR}" = "true" ]; then
+            llm_key=(-e LLM_API_KEY)
+          else
+            llm_key=(-e LLM_API_KEY=)
+          fi
+          docker run -d --name beer-release-zeus --network host \
             -e HOST=0.0.0.0 \
             -e PORT=8090 \
             -e ZEUS_URL \
@@ -260,10 +175,11 @@ jobs:
             -e ZEUS_MODE=analytics \
             -e ZEUS_AUTH_MODE=basic \
             -e LLM_BASE_URL=https://api.x.ai/v1 \
-            -e LLM_API_KEY \
+            "${llm_key[@]}" \
             -e LLM_MODEL=grok-4.5-latest \
             "demo-beer-sample:${VERSION}"
-      - name: Wait for the page
+      - name: Wait for the Zeus page
+        if: success() && needs.secrets.outputs.live == 'true'
         run: |
           ok=0
           for _ in $(seq 1 90); do
@@ -274,29 +190,50 @@ jobs:
             sleep 2
           done
           if [ "${ok}" != 1 ]; then
-            docker logs beer-release-pour
+            docker logs beer-release-zeus
             exit 1
           fi
-      - name: Pour checks
-        run: E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e -m pour
+      - name: Live catalog checks
+        id: live
+        if: success() && needs.secrets.outputs.live == 'true'
+        timeout-minutes: 20
+        run: |
+          rm -rf e2e-results
+          E2E_BASE_URL=http://127.0.0.1:8090 python -m pytest e2e -m live
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: steps.live.outcome == 'failure'
+        with:
+          name: playwright-live-traces
+          path: e2e-results
+          if-no-files-found: ignore
+      - name: Pour checks
+        id: pour
+        if: success() && needs.secrets.outputs.pour == 'true'
+        continue-on-error: true
+        run: |
+          rm -rf e2e-results
+          # `timeout` exits on its own so a long Pour stays a step failure.
+          # A step timeout would cancel the job and block the release.
+          E2E_BASE_URL=http://127.0.0.1:8090 timeout 35m python -m pytest e2e -m pour
+      - uses: actions/upload-artifact@v4
+        if: steps.pour.outcome == 'failure'
         with:
           name: playwright-pour-traces
           path: e2e-results
           if-no-files-found: ignore
-      - name: Stop the page
+      - name: Stop the Zeus page
         if: always()
-        run: docker rm -f beer-release-pour >/dev/null 2>&1 || true
+        run: docker rm -f beer-release-zeus >/dev/null 2>&1 || true
 
   publish:
-    needs: [version, unit, image, live]
+    needs: [version, secrets, unit, browser]
+    # A failed secrets job skips the live checks. That skip must not publish.
     if: >-
       always() &&
       needs.version.result == 'success' &&
+      needs.secrets.result == 'success' &&
       needs.unit.result == 'success' &&
-      needs.image.result == 'success' &&
-      (needs.live.result == 'success' || needs.live.result == 'skipped')
+      needs.browser.result == 'success'
     permissions:
       contents: write
     runs-on: ubuntu-latest

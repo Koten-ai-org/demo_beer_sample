@@ -11,6 +11,27 @@ def _text(name: str) -> str:
     return (ROOT / name).read_text(encoding="utf-8")
 
 
+def _job_names(workflow: str) -> list[str]:
+    names: list[str] = []
+    seen_jobs = False
+    for line in workflow.splitlines():
+        if line == "jobs:":
+            seen_jobs = True
+            continue
+        if not seen_jobs:
+            continue
+        if line and not line.startswith(" "):
+            break
+        if line.startswith("  ") and not line.startswith("   ") and line.endswith(":"):
+            names.append(line.strip()[:-1])
+    return names
+
+
+def _step(workflow: str, step_name: str) -> str:
+    marker = f"name: {step_name}"
+    return workflow.split(marker, 1)[1].split("\n      - ", 1)[0]
+
+
 def test_playwright_stays_out_of_the_image() -> None:
     requirements = _text("requirements.txt").lower()
     dockerfile = _text("Dockerfile").lower()
@@ -34,18 +55,41 @@ def test_ci_runs_unit_tests_and_the_stubbed_browser() -> None:
 
 def test_release_checks_the_version_image_live_zeus_and_pour() -> None:
     release = _text(".github/workflows/release.yml")
-    for name in ("unit:", "image:", "live:", "pour:", "publish:"):
-        assert name in release
-    assert 'version="' in release or "FastAPI" in release
+    assert _job_names(release) == ["version", "secrets", "unit", "browser", "publish"]
+    assert release.count("docker build") == 1
+    assert release.count("-p 8090:8090") == 1
+    assert release.count("--network host") == 1
+    assert "GITHUB_REF_NAME" in release
+    assert "FastAPI" in release
+    assert "/healthz" in release
+    assert "ZEUS_URL=http://127.0.0.1:9" in release
     assert "E2E_BASE_URL=http://127.0.0.1:8090" in release
+    assert "python -m pytest e2e\n" in release
     assert "python -m pytest e2e -m live" in release
     assert "python -m pytest e2e -m pour" in release
+    assert "needs.secrets.outputs.live == 'true'" in release
+    assert "needs.secrets.outputs.pour == 'true'" in release
     assert "secrets.ZEUS_URL" in release
     assert "secrets.ZEUS_USERNAME" in release
     assert "secrets.ZEUS_PASSWORD" in release
     assert "secrets.LLM_API_KEY" in release
     assert "gh release create" in release
     assert "gh release view" in release
+    browser = release.split("\n  browser:\n", 1)[1].split("\n  publish:\n", 1)[0]
+    assert "needs: [version, secrets]" in browser
+    assert "!cancelled()" in browser
+    assert "needs.version.result == 'success'" in browser
+    live = _step(release, "Live catalog checks")
+    assert "continue-on-error" not in live
+    pour = _step(release, "Pour checks")
+    assert "continue-on-error: true" in pour
+    assert "timeout 35m" in pour
+    assert "timeout-minutes" not in pour
+    publish = release.split("\n  publish:\n", 1)[1]
+    assert "needs: [version, secrets, unit, browser]" in publish
+    assert "needs.secrets.result == 'success'" in publish
+    assert "needs.browser.result == 'success'" in publish
+    assert "needs.live.result" not in release
 
 
 def test_workflow_doc_covers_ci_and_release() -> None:
