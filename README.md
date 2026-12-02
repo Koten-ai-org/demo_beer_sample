@@ -1,5 +1,7 @@
 # The Sample Tap
 
+[![Release](https://github.com/Koten-ai-org/demo_beer_sample/actions/workflows/release.yml/badge.svg)](https://github.com/Koten-ai-org/demo_beer_sample/actions/workflows/release.yml)
+
 Beer-sample catalog app. `static/index.html` is the page, the styles, and the script. `static/hero.jpg` is the hero photo. `main.py` is the same-origin catalog API.
 
 Zeus stays on its public API, port **8080**. The page listens on port **8090**.
