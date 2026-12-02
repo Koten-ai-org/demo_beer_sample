@@ -105,7 +105,28 @@ Cards use `name`. A Pour result shows the fields the question asked for, includi
 
 Search calls `{LLM_BASE_URL}/chat/completions`. Set `LLM_MODEL` to a model that base URL serves.
 
+## Checks
+
+Unit checks read the app files and mock the catalog. They do not open a browser:
+
+```bash
+python -m pytest tests
+```
+
+Browser checks need Chromium. `requirements-dev.txt` installs them. The Docker image does not.
+
+```bash
+pip install -r requirements-dev.txt
+python -m playwright install chromium
+python -m pytest e2e
+```
+
+`python -m pytest e2e` stubs `/api/*`. It does not call Zeus. `python -m pytest e2e -m live` loads the beer list, the brewery list, and paging from Zeus on port 8080. `python -m pytest e2e -m pour` runs an IPA chip, `Duvel`, `What beers are made from fruits?`, and the `?debug=true` trace. Pour needs `LLM_API_KEY` in `.env`.
+
+How a suite starts, what each GitHub job runs, and when a tag becomes a release is in [Workflows](docs/workflows.md).
+
 ## Docs
 
+- [Workflows](docs/workflows.md)
 - [Beer-sample search](https://docs.koten.ai/zeus-client/beer-sample-search/)
 - [Using Zeus Client](https://docs.koten.ai/zeus-client/using-zeus-client)
