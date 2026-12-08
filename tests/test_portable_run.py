@@ -405,29 +405,144 @@ def test_detail_routes_stay_rewind_off(monkeypatch) -> None:
     from fastapi.testclient import TestClient
 
     _main, calls = _install_pour(monkeypatch, _pour_turn())
+    source = _text("main.py")
+    beer_route = source.split("async def api_beer", 1)[1].split("async def api_brewery", 1)[0]
+    assert "_run_search" not in beer_route
+    assert "brewery_id.name" in source
     with TestClient(_main.app) as client:
         beer = client.get("/api/beer/duvel", params={"debug": "true"})
         brewery = client.get("/api/brewery/moortgat", params={"debug": "yes"})
-    assert beer.status_code == 200
+    assert beer.status_code == 404
     assert brewery.status_code == 200
+    assert len(calls) == 1
     assert calls[0]["kwargs"]["rewind"] is False
-    assert calls[1]["kwargs"]["rewind"] is False
-    assert "Get the beer with id duvel" == calls[0]["message"]
-    for body in (beer.json(), brewery.json()):
-        assert "rewind" not in body
-        assert "trace" not in body
-        assert "tool_order" not in body
-        assert "chat_id" not in body
+    assert calls[0]["message"] == "Get the brewery with id moortgat"
+    body = brewery.json()
+    assert "rewind" not in body
+    assert "trace" not in body
+    assert "tool_order" not in body
+    assert "chat_id" not in body
     pour = client.get(
         "/api/search",
         params={"q": "Get the beer with id duvel", "limit": 1},
     )
     assert pour.status_code == 200
     assert "trace" in pour.json()
-    assert len(calls) == 3
+    assert len(calls) == 2
     again = client.get("/api/beer/duvel")
-    assert "trace" not in again.json()
-    assert len(calls) == 3
+    assert again.status_code == 404
+    assert len(calls) == 2
+
+
+def _data_result(*, ok=True, items=None, rows=None, req_id="req-1"):
+    from types import SimpleNamespace
+
+    result: dict = {}
+    if items is not None:
+        result["items"] = items
+    if rows is not None:
+        result["rows"] = rows
+    return SimpleNamespace(
+        ok=ok,
+        error=None if ok else "get failed",
+        body={"result": result},
+        req_id=req_id,
+        req_ids=(req_id,),
+    )
+
+
+def test_beer_detail_reads_the_brewery_from_the_fk(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    import main
+
+    calls: list[tuple] = []
+    beer_item = {
+        "id": "n_duvel",
+        "name": "Duvel",
+        "type": "Beer",
+        "metadata": {
+            "name": "Duvel",
+            "style": "Belgian Strong Ale",
+            "abv": 8.5,
+            "ibu": 0,
+            "srm": 0,
+            "brewery_id": "duvel_moortgat",
+            "category": "Belgian and French Ale",
+        },
+        "snippet": json.dumps({"description": "A golden Belgian ale.", "type": "beer"}),
+    }
+    projected = {
+        "id": "n_duvel",
+        "name": "Duvel",
+        "style": "Belgian Strong Ale",
+        "abv": 8.5,
+        "brewery_id": "duvel_moortgat",
+        "brewery_id.name": "Duvel Moortgat",
+        "brewery_id.city": "Breendonk",
+        "brewery_id.state": "Antwerp",
+        "brewery_id.country": "Belgium",
+    }
+
+    plain_item = {
+        "id": "n_plain",
+        "name": "Plain",
+        "metadata": {
+            "name": "Plain",
+            "style": "Stout",
+            "brewery_id": "central_waters_brewing_company",
+        },
+        "snippet": json.dumps({"description": "Creamy."}),
+    }
+
+    async def fake_get(body, **_kwargs):
+        calls.append(("get", body))
+        ident = body["ids"][0]
+        item = plain_item if ident == "n_plain" else beer_item
+        return _data_result(items=[item], req_id="req-get")
+
+    async def fake_verb(name, body, **_kwargs):
+        calls.append((name, body))
+        if body["ids"] == ["n_plain"]:
+            return _data_result(ok=False, rows=[], req_id="req-project")
+        return _data_result(rows=[projected], req_id="req-project")
+
+    _install_pour(monkeypatch, _pour_turn())
+    runtime = main._runtime()
+    runtime.data = type("Data", (), {"get": staticmethod(fake_get), "verb": staticmethod(fake_verb)})()
+
+    with TestClient(main.app) as client:
+        missing = client.get("/api/beer/duvel_moortgat")
+        detail = client.get("/api/beer/n_duvel", params={"debug": "true"})
+    assert missing.status_code == 404
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["path"] == ["get", "project"]
+    assert body["beer"]["description"] == "A golden Belgian ale."
+    assert body["beer"]["name"] == "Duvel"
+    assert body["brewery"]["name"] == "Duvel Moortgat"
+    assert body["brewery"]["city"] == "Breendonk"
+    assert body["brewery"]["state"] == "Antwerp"
+    assert body["brewery"]["country"] == "Belgium"
+    assert body["brewery"]["id"] == "duvel_moortgat"
+    for key in ("rewind", "trace", "tool_order", "chat_id"):
+        assert key not in body
+    assert calls[0][0] == "get"
+    assert calls[0][1]["ids"] == ["n_duvel"]
+    assert calls[0][1]["include"] == ["body"]
+    assert calls[1][0] == "project"
+    assert calls[1][1]["ids"] == ["n_duvel"]
+    assert "brewery_id.name" in calls[1][1]["fields"]
+    assert "brewery_id.city" in calls[1][1]["fields"]
+    assert len(calls) == 2
+    with TestClient(main.app) as client:
+        plain = client.get("/api/beer/n_plain")
+    assert plain.status_code == 200
+    plain_body = plain.json()
+    assert plain_body["path"] == ["get"]
+    assert plain_body["beer"]["description"] == "Creamy."
+    assert plain_body["brewery"]["name"] == "central waters brewing company"
+    assert "trace" not in plain_body
 
 
 # Overlay assigns these directly. Record them with monkeypatch before the call

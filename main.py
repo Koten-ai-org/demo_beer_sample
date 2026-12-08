@@ -41,6 +41,22 @@ load_dotenv(_ROOT / ".env")
 
 PAGE_CAP = 50
 PORT = int(os.environ.get("PORT") or "8090")
+# One hop on the beer document's brewery_id. get returns that key; project
+# reads the brewery name and place from it.
+_BEER_DETAIL_FIELDS = (
+    "name",
+    "style",
+    "category",
+    "abv",
+    "ibu",
+    "srm",
+    "description",
+    "brewery_id",
+    "brewery_id.name",
+    "brewery_id.city",
+    "brewery_id.state",
+    "brewery_id.country",
+)
 
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _list_checked = False
@@ -730,6 +746,163 @@ def _verb_result(result: Any) -> dict[str, Any]:
     return inner
 
 
+def _result_rows(result: Any) -> list[dict[str, Any]]:
+    """Rows from a get (`items`) or a project (`rows`)."""
+    body = _verb_result(result)
+    for key in ("items", "rows"):
+        raw = body.get(key)
+        if isinstance(raw, list) and raw:
+            return [row for row in raw if isinstance(row, dict)]
+    return []
+
+
+def _row_for_id(rows: list[dict[str, Any]], ident: str) -> dict[str, Any] | None:
+    for row in rows:
+        if str(row.get("id") or row.get("node_id") or "") == ident:
+            return row
+    return rows[0] if rows else None
+
+
+def _row_field(row: dict[str, Any], key: str) -> Any:
+    val = row.get(key)
+    if val not in (None, ""):
+        return val
+    head, dot, tail = key.partition(".")
+    if not dot:
+        return None
+    nested = row.get(head)
+    if isinstance(nested, dict):
+        nested_val = nested.get(tail)
+        if nested_val not in (None, ""):
+            return nested_val
+    return None
+
+
+def _public_node_id(item_id: str) -> str:
+    """A Zeus node id. A doc key is not a get id."""
+    ident = (item_id or "").strip()
+    allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+    if (
+        len(ident) < 3
+        or len(ident) > 82
+        or not ident.startswith("n_")
+        or any(ch not in allowed for ch in ident)
+    ):
+        raise HTTPException(status_code=404, detail="not found")
+    return ident
+
+
+def _beer_and_brewery(
+    item: dict[str, Any], projected: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Beer from get, brewery name and place from the brewery_id fields."""
+    card = _catalog_card(item) or {}
+    row = projected or {}
+    if not card.get("name"):
+        name = _text_value(_row_field(row, "name"))
+        if name:
+            card["name"] = name
+    for key in ("style", "category", "abv", "ibu"):
+        picked = _row_field(row, key)
+        if card.get(key) in (None, "") and picked not in (None, ""):
+            card[key] = picked
+    srm = _row_field(row, "srm")
+    meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+    if srm in (None, ""):
+        srm = meta.get("srm")
+    if srm not in (None, ""):
+        card["srm"] = srm
+    if not card.get("description"):
+        description = _text_value(_row_field(row, "description"))
+        if description:
+            card["description"] = description
+    brewery_key = _text_value(_row_field(row, "brewery_id")) or _text_value(
+        meta.get("brewery_id")
+    )
+    brewery_name = _text_value(_row_field(row, "brewery_id.name"))
+    city = _text_value(_row_field(row, "brewery_id.city")) or _text_value(card.get("city"))
+    state = _text_value(_row_field(row, "brewery_id.state")) or _text_value(
+        card.get("state")
+    )
+    country = _text_value(_row_field(row, "brewery_id.country")) or _text_value(
+        card.get("country")
+    )
+    if not brewery_name:
+        brewery_name = _text_value(card.get("brewery")) or _pretty_label(brewery_key)
+    if brewery_name:
+        card["brewery"] = brewery_name
+    card["city"] = city
+    card["state"] = state
+    card["country"] = country
+    if not card.get("id"):
+        card["id"] = _text_value(item.get("id") or row.get("id") or row.get("node_id"))
+    return {
+        "beer": card,
+        "brewery": {
+            "id": brewery_key,
+            "name": brewery_name,
+            "city": city,
+            "state": state,
+            "country": country,
+        },
+    }
+
+
+async def _read_beer(item_id: str) -> dict[str, Any]:
+    """Direct get of one beer, then the brewery fields on its brewery_id."""
+    ident = _public_node_id(item_id)
+    rt = _runtime()
+    try:
+        got = await rt.data.get({"ids": [ident], "include": ["body"]})
+    except ZeusClientError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": exc.public_message or str(exc)},
+        ) from exc
+    if not getattr(got, "ok", False):
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": getattr(got, "error", None) or "get failed",
+                "req_ids": _verb_req_ids(got),
+            },
+        )
+    item = _row_for_id(_result_rows(got), ident)
+    if not isinstance(item, dict):
+        raise HTTPException(status_code=404, detail="not found")
+    projected: dict[str, Any] | None = None
+    proj = None
+    try:
+        proj = await rt.data.verb(
+            "project",
+            {"ids": [ident], "fields": list(_BEER_DETAIL_FIELDS)},
+        )
+    except ZeusClientError:
+        proj = None
+    projected_ok = proj is not None and getattr(proj, "ok", False)
+    if projected_ok:
+        projected = _row_for_id(_result_rows(proj), ident)
+    detail = _beer_and_brewery(item, projected)
+    if not detail["beer"].get("name"):
+        raise HTTPException(status_code=404, detail="not found")
+    req_ids = _verb_req_ids(got)
+    path = ["get"]
+    if projected_ok and proj is not None:
+        path.append("project")
+        for req_id in _verb_req_ids(proj):
+            if req_id not in req_ids:
+                req_ids.append(req_id)
+    logger.info("beer.detail id=%s path=%s", ident, ",".join(path))
+    return {
+        "ok": True,
+        "item": detail["beer"],
+        "beer": detail["beer"],
+        "brewery": detail["brewery"],
+        "path": path,
+        "req_ids": req_ids,
+    }
+
+
 def _verb_req_ids(result: Any) -> list[str]:
     found: list[str] = []
     for item in getattr(result, "req_ids", ()) or ():
@@ -1223,11 +1396,8 @@ async def api_breweries(
 
 @app.get("/api/beer/{item_id}")
 async def api_beer(item_id: str) -> dict[str, Any]:
-    out = await _run_search("Get the beer with id " + item_id, limit=1)
-    if not out.get("items"):
-        raise HTTPException(status_code=404, detail="not found")
-    out["item"] = out["items"][0]
-    return out
+    """Beer and its brewery. Direct get plus the brewery_id fields. No Pour."""
+    return await _read_beer(item_id)
 
 
 @app.get("/api/brewery/{item_id}")

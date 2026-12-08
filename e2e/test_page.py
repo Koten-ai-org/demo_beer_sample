@@ -215,3 +215,32 @@ def test_layout_at_desktop_and_mobile(page, browser, base_url, stub) -> None:
         ) == "column"
     finally:
         mobile.close()
+
+
+def test_tile_opens_the_beer_and_its_brewery(page, stub) -> None:
+    items = beer_items()
+    items[0]["id"] = "n_duvel"
+    stub.beers = list_payload(items)
+    page.goto("/")
+    duvel = page.locator("article.card").filter(has_text="Duvel")
+    duvel.get_by_role("button", name="Open Duvel").click()
+    sheet = page.locator("#sheet")
+    expect(sheet).to_be_visible()
+    expect(sheet).to_contain_text("Duvel")
+    expect(sheet).to_contain_text("Belgian Strong Ale")
+    expect(sheet).to_contain_text("8.5% ABV")
+    expect(sheet).to_contain_text("A golden Belgian ale.")
+    expect(sheet.locator(".sheet-brewery")).to_contain_text("Duvel Moortgat")
+    expect(sheet.locator(".sheet-place")).to_have_text("Breendonk, Antwerp, Belgium")
+    expect(sheet).not_to_contain_text("IBU")
+    expect(sheet).not_to_contain_text("SRM")
+    expect(page.locator(".trace-card")).to_have_count(0)
+    assert any("/api/beer/n_duvel" in url for url in stub.urls)
+    page.locator("#sheet .sheet-close").click()
+    expect(sheet).to_be_hidden()
+    duvel.get_by_role("button", name="Open Duvel").click()
+    expect(sheet).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(sheet).to_be_hidden()
+    page.get_by_role("heading", name="Sample Beer 2", exact=True).click()
+    assert sum(1 for url in stub.urls if "/api/beer/" in url) == 2

@@ -72,8 +72,11 @@ Style chips: All, IPA, Porter, Stout, Pale Ale, Lager, Pilsner, Wheat, Belgian, 
 | `GET /api/beers?limit=24` | Beer list. `offset` is sent from page 2 onward, after paging is on. |
 | `GET /api/breweries?limit=24` | Brewery list on the server. The page lists beers. |
 | `GET /api/search?q=…&limit=24` | Pour, a style chip, or a facet. The question text is the search. The request leaves off an entity. An empty box reloads the beer list. `?debug=true` (also `1`, `yes`, or `on`) sets rewind on that Pour and returns `trace`. The beer list does not. |
+| `GET /api/beer/{id}` | A tile click. Direct get of that beer node, then the brewery name and place on its `brewery_id` fields. No Pour and no trace card. |
 
 Cards use `name`. A Pour result shows the fields the question asked for, including fields from a joined entity. That line includes `style`, `brewery`, and `city` / `state` / `country` when the result already has them. The beer list line uses `style` and `brewery`. `abv` draws the badge when it is a number other than zero. The lede is the `title` of the section heading and the reply above the tiles.
+
+A tile that carries a beer id opens that beer and its brewery. The beer comes from a direct get. The brewery name, city, state, and country are the `brewery_id` fields on that beer. The click does not Pour.
 
 ## Env
 

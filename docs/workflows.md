@@ -38,7 +38,7 @@ The fixture waits up to 120 seconds for `/healthz`. Startup waits on catalog syn
 
 ### Stubbed suite
 
-`e2e/test_page.py` installs a Playwright route before the page loads. `e2e/catalog.py` answers `/api/config`, `/api/beers`, `/api/breweries`, and `/api/search`. `e2e/trace_stub.js` is served in place of the CDN trace script, so this suite does not call the CDN.
+`e2e/test_page.py` installs a Playwright route before the page loads. `e2e/catalog.py` answers `/api/config`, `/api/beers`, `/api/breweries`, `/api/search`, and `/api/beer/{id}`. `e2e/trace_stub.js` is served in place of the CDN trace script, so this suite does not call the CDN.
 
 The checks:
 
@@ -49,6 +49,7 @@ The checks:
 *   **Next** requests `/api/beers` with `offset=24`. A later page with no total and `paging: false` hides the pager. That is the shape the app returns when page 2 repeats page 1.
 *   `/?page=2` still loads the list when that payload says paging is off, and the pager stays hidden.
 *   A result with no `name` shows `No beers matched.`
+*   A tile with a beer id opens a lightbox with that beer and its brewery. A tile without an id does not call `/api/beer`. The lightbox does not add a trace card. Zero ABV, IBU, and SRM stay hidden.
 *   `/?debug=true` shows the lightning toggle. The beer list does not add a trace card. Pour does, and `debug=true` stays on the search URL.
 *   GitHub links to `https://github.com/Koten-ai-org/demo_beer_sample` from the top bar and from the line under the box.
 *   At 1280px the card grid has four columns and the search row is horizontal. The main pane paints `hero.jpg` behind the tiles. At 390px the grid has one column and the search row stacks. The layout breaks at 640px.

@@ -232,6 +232,80 @@
       font-size: 0.75rem;
     }
     .empty { color: var(--muted); padding: 2rem 0; text-align: center; }
+    .card[data-id] { cursor: pointer; }
+    .card[data-id]:hover { border-color: #c9843a; }
+    .card-open {
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .card-open:focus-visible { outline: 2px solid rgba(224, 164, 90, 0.7); outline-offset: 3px; }
+    .sheet {
+      width: min(40rem, calc(100vw - 1.5rem));
+      max-width: calc(100vw - 1.5rem);
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--ink);
+    }
+    .sheet:focus { outline: none; }
+    .sheet::backdrop { background: rgba(12, 9, 7, 0.72); }
+    .sheet-card {
+      position: relative;
+      background: #241c17;
+      border: 1px solid #4a3e36;
+      border-radius: 22px;
+      padding: 1.35rem 1.4rem 1.25rem;
+      max-height: min(80vh, 40rem);
+      overflow: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .sheet-close {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      border: 1px solid #4a3e36;
+      background: transparent;
+      color: var(--cream);
+      border-radius: 999px;
+      padding: 0.28rem 0.7rem;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.82rem;
+    }
+    .sheet-close:hover { border-color: #c9843a; color: var(--gold); }
+    .sheet-beer { display: flex; gap: 0.9rem; align-items: flex-start; padding-right: 4.2rem; }
+    .sheet-beer h3, .sheet-brewery h3 {
+      margin: 0;
+      font-family: Fraunces, Georgia, serif;
+      font-weight: 560;
+      letter-spacing: -0.02em;
+    }
+    .sheet-beer h3 { font-size: 1.7rem; }
+    .sheet-facts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.55rem 0 0; }
+    .sheet-copy { margin: 0.75rem 0 0; color: #f3eadf; line-height: 1.45; }
+    .sheet-brewery {
+      margin-top: 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #3a3028;
+    }
+    .sheet-kicker {
+      margin: 0;
+      color: #d7b07a;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .sheet-brewery h3 { margin-top: 0.25rem; font-size: 1.25rem; }
+    .sheet-place { margin: 0.25rem 0 0; color: var(--muted); }
+    .sheet-status { margin: 0; color: var(--muted); }
     .pager {
       display: flex;
       flex-wrap: wrap;
@@ -364,6 +438,14 @@
       </form>
     </section>
   </div>
+  <dialog id="sheet" class="sheet" aria-label="Beer">
+    <div class="sheet-card">
+      <form method="dialog">
+        <button type="submit" class="sheet-close">Close</button>
+      </form>
+      <div id="sheet-body"></div>
+    </div>
+  </dialog>
   <script>
     const CHIPS = ["All", "IPA", "Porter", "Stout", "Pale Ale", "Lager", "Pilsner", "Wheat", "Belgian", "Amber", "Brown Ale", "Hefeweizen", "Barleywine"];
     const chipsEl = document.getElementById("chips");
@@ -626,7 +708,12 @@
       cardsEl.innerHTML = named.map((c) => {
         const line = subline(c, searching);
         const badge = abvBadge(c.abv);
-        return `<article class="card"><div class="card-top"><div class="mark">${markSvg(c)}</div><div class="card-copy"><h3>${escapeHtml(String(c.name))}</h3>${line ? `<p class="subline">${escapeHtml(String(line))}</p>` : ""}${badge}</div></div></article>`;
+        const inner = `<div class="card-top"><div class="mark">${markSvg(c)}</div><div class="card-copy"><h3>${escapeHtml(String(c.name))}</h3>${line ? `<p class="subline">${escapeHtml(String(line))}</p>` : ""}${badge}</div></div>`;
+        const id = String(c.id || "");
+        if (!id.startsWith("n_")) return `<article class="card">${inner}</article>`;
+        const safeId = escapeHtml(id);
+        const label = escapeHtml("Open " + String(c.name));
+        return `<article class="card" data-id="${safeId}"><button type="button" class="card-open" data-id="${safeId}" aria-label="${label}">${inner}</button></article>`;
       }).join("");
     }
 
@@ -710,6 +797,60 @@
       })[ch]);
     }
 
+    function measure(value, label) {
+      if (value == null || value === "" || Number(value) === 0) return "";
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "";
+      const shown = Number.isInteger(n) ? String(n) : n.toFixed(1);
+      return '<span class="abv">' + shown + " " + label + "</span>";
+    }
+
+    function sheetHtml(data) {
+      const beer = (data && (data.beer || data.item)) || {};
+      const brewery = (data && data.brewery) || {};
+      const name = escapeHtml(String(beer.name || "Beer"));
+      const style = beer.style ? '<p class="subline">' + escapeHtml(String(beer.style)) + "</p>" : "";
+      const facts = [abvBadge(beer.abv), measure(beer.ibu, "IBU"), measure(beer.srm, "SRM")].filter(Boolean).join("");
+      const factsRow = facts ? '<p class="sheet-facts">' + facts + "</p>" : "";
+      const description = beer.description
+        ? '<p class="sheet-copy">' + escapeHtml(String(beer.description)) + "</p>"
+        : "";
+      const breweryName = String(brewery.name || beer.brewery || "").trim();
+      const place = [brewery.city || beer.city, brewery.state || beer.state, brewery.country || beer.country].filter(Boolean).join(", ");
+      let breweryBlock = "";
+      if (breweryName || place) {
+        breweryBlock = '<section class="sheet-brewery"><p class="sheet-kicker">Brewery</p>'
+          + (breweryName ? "<h3>" + escapeHtml(breweryName) + "</h3>" : "")
+          + (place ? '<p class="sheet-place">' + escapeHtml(place) + "</p>" : "")
+          + "</section>";
+      }
+      return '<div class="sheet-beer"><div class="mark">' + markSvg(beer) + "</div><div><h3>" + name + "</h3>"
+        + style + factsRow + description + "</div></div>" + breweryBlock;
+    }
+
+    let sheetToken = 0;
+
+    async function openSheet(id) {
+      const token = ++sheetToken;
+      const sheet = document.getElementById("sheet");
+      const body = document.getElementById("sheet-body");
+      body.innerHTML = '<p class="sheet-status">Opening…</p>';
+      sheet.setAttribute("aria-label", "Beer");
+      if (!sheet.open) sheet.showModal();
+      try {
+        const res = await fetch("/api/beer/" + encodeURIComponent(id));
+        const data = await res.json().catch(() => ({}));
+        if (token !== sheetToken) return;
+        if (!res.ok) throw new Error("missing");
+        const beer = data.beer || data.item || {};
+        sheet.setAttribute("aria-label", String(beer.name || "Beer"));
+        body.innerHTML = sheetHtml(data);
+      } catch (err) {
+        if (token !== sheetToken) return;
+        body.innerHTML = '<p class="sheet-status">That beer did not open.</p>';
+      }
+    }
+
     async function loadConfig() {
       try {
         const res = await fetch("/api/config");
@@ -740,6 +881,16 @@
     document.getElementById("pour-form").addEventListener("submit", (e) => {
       e.preventDefault();
       search();
+    });
+    cardsEl.addEventListener("click", (event) => {
+      const hit = event.target.closest("[data-id]");
+      if (!hit || !cardsEl.contains(hit)) return;
+      const id = hit.dataset.id || "";
+      if (!id.startsWith("n_")) return;
+      openSheet(id);
+    });
+    document.getElementById("sheet").addEventListener("click", (event) => {
+      if (event.target === event.currentTarget) event.currentTarget.close();
     });
     document.getElementById("pager").addEventListener("click", (event) => {
       const button = event.target.closest("button");
