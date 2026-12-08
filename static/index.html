@@ -19,22 +19,29 @@
       --line: #3a3028;
     }
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       margin: 0;
-      min-height: 100vh;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       background: var(--bg);
       color: var(--ink);
       font-family: Outfit, "Segoe UI", system-ui, sans-serif;
     }
     button, input { font-family: inherit; }
+    a { color: var(--gold); }
     .topbar {
+      flex: none;
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 1rem;
-      padding: 0.85rem 1.6rem;
+      padding: 0.75rem 1.2rem;
       background: #16130f;
       border-bottom: 1px solid #2a231c;
+      z-index: 2;
     }
     .brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
     .logo {
@@ -55,82 +62,52 @@
       font-size: 0.68rem;
       letter-spacing: 0.08em;
     }
-    .modes {
-      display: flex;
-      gap: 0.15rem;
-      padding: 0.22rem;
-      background: #2a241e;
+    .github-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--cream);
+      text-decoration: none;
+      border: 1px solid #4a3e36;
       border-radius: 999px;
-    }
-    .mode {
-      border: none;
-      background: transparent;
-      color: #eadfd4;
-      border-radius: 999px;
-      padding: 0.42rem 0.95rem;
-      cursor: pointer;
+      padding: 0.38rem 0.8rem;
+      font-size: 0.84rem;
       font-weight: 500;
     }
-    .mode.on { background: var(--cream); color: #1a140f; }
+    .github-badge svg { width: 1rem; height: 1rem; display: block; }
+    .github-badge:hover { border-color: #c9843a; color: var(--gold); }
     .endpoint { justify-self: end; text-align: right; line-height: 1.25; }
     .endpoint .host { font-size: 0.82rem; color: #e6d9cc; }
     .endpoint .scope { font-size: 0.72rem; color: #8f8174; }
-    .hero {
-      position: relative;
-      min-height: 440px;
+    .shell {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 16.5rem minmax(0, 1fr);
+    }
+    .rail {
+      min-height: 0;
+      overflow: auto;
+      padding: 1rem 0.85rem 1.4rem;
+      background: #16130f;
+      border-right: 1px solid #2a231c;
+    }
+    .rail-label {
+      margin: 0 0 0.5rem;
+      color: #d7b07a;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .rail-label.later { margin-top: 1.15rem; }
+    .chips, .facets { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; }
+    .chip, .facet {
       display: flex;
       align-items: center;
-      background:
-        linear-gradient(90deg, rgba(14,10,8,0.82) 0%, rgba(14,10,8,0.55) 34%, rgba(14,10,8,0.12) 58%, rgba(14,10,8,0.38) 100%),
-        url("/static/hero.jpg") center 42% / cover no-repeat,
-        #120e0b;
-    }
-    .hero-copy { position: relative; z-index: 1; width: min(40rem, 100%); padding: 2.6rem 1.8rem 2.2rem; }
-    .kicker {
-      margin: 0 0 0.45rem;
-      color: #d7b07a;
-      font-size: 0.72rem;
-      letter-spacing: 0.14em;
-    }
-    .display {
-      margin: 0;
-      font-family: Fraunces, Georgia, "Times New Roman", serif;
-      font-weight: 500;
-      font-size: clamp(3.1rem, 6vw, 5.1rem);
-      letter-spacing: -0.03em;
-      line-height: 0.95;
-      color: #f7f2ea;
-    }
-    .deck { margin: 0.9rem 0 0; max-width: 34rem; font-size: 1.05rem; line-height: 1.45; color: #f3eadf; }
-    .deck .em { color: var(--gold); }
-    .search-row { display: flex; align-items: center; gap: 0.7rem; margin-top: 1.35rem; max-width: 36rem; }
-    input[type=search] {
-      flex: 1;
-      min-width: 0;
-      padding: 0.85rem 1.15rem;
-      border-radius: 999px;
-      border: 1.5px solid #c9843a;
-      background: rgba(18, 12, 9, 0.45);
-      color: var(--ink);
-      font-size: 1rem;
-    }
-    input[type=search]::placeholder { color: #cbbba8; }
-    input[type=search]:focus { outline: 2px solid rgba(224, 164, 90, 0.45); outline-offset: 2px; }
-    #go {
-      border: none;
-      background: var(--gold);
-      color: #2a1c10;
-      font-weight: 600;
-      border-radius: 999px;
-      padding: 0.85rem 1.3rem;
-      cursor: pointer;
-    }
-    #go:disabled { opacity: 0.55; cursor: wait; }
-    .ready { margin: 0.85rem 0 0; color: #cbbbaa; font-size: 0.85rem; }
-    .board { padding: 1.15rem 1.6rem 3rem; }
-    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; margin: 0.2rem 0 1.35rem; }
-    .chips[hidden] { display: none; }
-    .chip {
+      justify-content: space-between;
+      gap: 0.6rem;
+      width: 100%;
+      text-align: left;
       background: transparent;
       color: var(--cream);
       border: 1px solid #4a3e36;
@@ -139,9 +116,90 @@
       cursor: pointer;
       font-size: 0.92rem;
     }
-    .chip.on { background: var(--cream); color: #1a140f; border-color: var(--cream); }
-    .chip:hover { border-color: #c9843a; }
-    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.9rem; }
+    .chip.on, .facet.on { background: var(--cream); color: #1a140f; border-color: var(--cream); }
+    .chip:hover, .facet:hover { border-color: #c9843a; }
+    .facet-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .facet-count { flex: none; color: #d7b07a; font-size: 0.78rem; }
+    .facet.on .facet-count { color: #6a5338; }
+    .facet-note { margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+    .stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: url("/static/hero.jpg") center 38% / cover no-repeat;
+      opacity: 0.42;
+    }
+    .stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(20, 17, 14, 0.5) 0%, rgba(20, 17, 14, 0.28) 46%, rgba(20, 17, 14, 0.62) 100%);
+    }
+    .stage-scroll {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 1.15rem 1.35rem 1rem;
+    }
+    .kicker {
+      margin: 0 0 0.35rem;
+      color: #d7b07a;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+    }
+    .display {
+      margin: 0;
+      font-family: Fraunces, Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      letter-spacing: -0.03em;
+      line-height: 0.95;
+      color: #f7f2ea;
+    }
+    .deck { margin: 0.7rem 0 0; max-width: 36rem; font-size: 1rem; line-height: 1.45; color: #f3eadf; }
+    .deck .em { color: var(--gold); }
+    .thread { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 1rem; }
+    .thread:empty { display: none; }
+    .you {
+      align-self: flex-end;
+      width: fit-content;
+      max-width: min(32rem, 92%);
+      margin: 0;
+      background: rgba(224, 164, 90, 0.22);
+      border: 1px solid rgba(224, 164, 90, 0.55);
+      color: var(--cream);
+      border-radius: 16px 16px 4px 16px;
+      padding: 0.55rem 0.9rem;
+      line-height: 1.4;
+    }
+    .answer {
+      width: fit-content;
+      max-width: min(40rem, 94%);
+      margin: 0.7rem 0 0;
+      background: rgba(36, 28, 23, 0.78);
+      border: 1px solid var(--line);
+      border-radius: 16px 16px 16px 4px;
+      padding: 0.7rem 0.95rem;
+      color: var(--cream);
+      font-family: Fraunces, Georgia, serif;
+      font-size: 1.05rem;
+      line-height: 1.4;
+    }
+    .answer[hidden] { display: none; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 1rem 0 0.9rem; }
     .section-head h2 {
       margin: 0;
       font-family: Fraunces, Georgia, serif;
@@ -151,7 +209,7 @@
     .meta { color: var(--muted); font-size: 0.9rem; text-align: right; }
     .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; }
     .card {
-      background: var(--card);
+      background: rgba(36, 28, 23, 0.78);
       border: 1px solid var(--line);
       border-radius: 18px;
       padding: 1rem 1rem 0.95rem;
@@ -185,7 +243,7 @@
     .pager[hidden] { display: none; }
     .pager button, .pager .gap {
       border: 1px solid #4a3e36;
-      background: transparent;
+      background: rgba(20, 17, 14, 0.45);
       color: var(--cream);
       border-radius: 999px;
       min-width: 2.4rem;
@@ -196,21 +254,56 @@
     .pager button.on { background: var(--cream); color: #1a140f; border-color: var(--cream); }
     .pager button:disabled { opacity: 0.38; cursor: default; }
     .pager button:not(:disabled):hover { border-color: #c9843a; }
-    .pager .gap { border: none; color: var(--muted); min-width: 0; padding: 0 0.15rem; }
+    .pager .gap { border: none; color: var(--muted); min-width: 0; padding: 0 0.15rem; background: transparent; }
+    .composer {
+      position: relative;
+      z-index: 1;
+      flex: none;
+      padding: 0.75rem 1.2rem 0.85rem;
+      background: linear-gradient(180deg, rgba(20, 17, 14, 0.15), rgba(20, 17, 14, 0.9) 34%, #16130f);
+      border-top: 1px solid rgba(58, 48, 40, 0.75);
+    }
+    .search-row { display: flex; align-items: center; gap: 0.7rem; }
+    input[type=search] {
+      flex: 1;
+      min-width: 0;
+      padding: 0.85rem 1.15rem;
+      border-radius: 999px;
+      border: 1.5px solid #c9843a;
+      background: rgba(18, 12, 9, 0.55);
+      color: var(--ink);
+      font-size: 1rem;
+    }
+    input[type=search]::placeholder { color: #cbbba8; }
+    input[type=search]:focus { outline: 2px solid rgba(224, 164, 90, 0.45); outline-offset: 2px; }
+    #go {
+      border: none;
+      background: var(--gold);
+      color: #2a1c10;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 0.85rem 1.3rem;
+      cursor: pointer;
+    }
+    #go:disabled { opacity: 0.55; cursor: wait; }
+    .ready { margin: 0.55rem 0 0; color: #cbbbaa; font-size: 0.85rem; }
+    .hint { margin: 0.3rem 0 0; color: #cbbbaa; font-size: 0.78rem; }
+    .hint a.github-hint { color: var(--gold); }
     @media (max-width: 1100px) {
       .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) {
-      .topbar { grid-template-columns: 1fr; padding: 0.85rem 0.9rem; }
+      .topbar { grid-template-columns: 1fr; padding: 0.75rem 0.9rem; }
       .endpoint { justify-self: start; text-align: left; }
-      .hero { min-height: 520px; background-position: center; }
-      .hero-copy { padding: 1.6rem 0.9rem 1.4rem; }
+      .shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+      .rail { max-height: 14rem; border-right: none; border-bottom: 1px solid #2a231c; }
+      .stage-scroll { padding: 1rem 0.9rem 0.8rem; }
       .search-row { flex-direction: column; align-items: stretch; }
       input[type=search], #go { width: 100%; }
-      .board { padding: 1rem 0.9rem 2.4rem; }
       .cards { grid-template-columns: 1fr; }
       .section-head { flex-direction: column; align-items: flex-start; }
       .meta { text-align: left; }
+      .composer { padding: 0.7rem 0.9rem 0.8rem; }
     }
   </style>
 </head>
@@ -229,36 +322,48 @@
         <p class="brand-sub">BEER-SAMPLE VIA ZEUS DIRECT</p>
       </div>
     </div>
-    <nav class="modes" aria-label="Catalog">
-      <button type="button" class="mode on" id="mode-beers" data-mode="beers">Beers</button>
-      <button type="button" class="mode" id="mode-breweries" data-mode="breweries">Breweries</button>
-    </nav>
+    <a class="github-badge" href="https://github.com/Koten-ai-org/demo_beer_sample" target="_blank" rel="noopener noreferrer">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
     <div class="endpoint">
       <div class="host" id="host"></div>
       <div class="scope" id="scope"></div>
     </div>
   </header>
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="kicker" id="kicker">COUCHBASE BEER-SAMPLE · ZEUS _DEFAULT · ANALYTICS</p>
-      <h2 class="display">What's on tap.</h2>
-      <p class="deck">Live beer-sample through Zeus Direct: one <span class="em">pipeline</span> per pour (<span class="em">find</span>, then <span class="em">get</span>).</p>
-      <form class="search-row" id="pour-form">
-        <input id="q" type="search" placeholder="IPA, Portland, Duvel, chocolate stout..." autocomplete="off" />
-        <button id="go" type="submit" disabled>Pour</button>
+  <div class="shell">
+    <aside class="rail" aria-label="Searches">
+      <p class="rail-label" id="fast-label">Fast searches</p>
+      <div class="chips" id="chips" role="group" aria-labelledby="fast-label"></div>
+      <p class="rail-label later" id="facet-label">Facet results</p>
+      <div class="facets" id="facets" role="group" aria-labelledby="facet-label">
+        <p class="facet-note">Styles show up with the cards.</p>
+      </div>
+    </aside>
+    <section class="stage">
+      <div class="stage-scroll" id="stage-scroll">
+        <p class="kicker" id="kicker">COUCHBASE BEER-SAMPLE · ZEUS _DEFAULT · ANALYTICS</p>
+        <h2 class="display">What's on tap.</h2>
+        <p class="deck">Live beer-sample through Zeus Direct: one <span class="em">pipeline</span> per pour (<span class="em">find</span>, then <span class="em">get</span>).</p>
+        <div class="thread" id="thread" aria-live="polite"></div>
+        <p class="answer" id="answer" hidden></p>
+        <div class="section-head">
+          <h2 id="section-title">Beers</h2>
+          <div class="meta" id="meta"></div>
+        </div>
+        <div class="cards" id="cards"></div>
+        <nav class="pager" id="pager" hidden aria-label="Pages"></nav>
+      </div>
+      <form class="composer" id="pour-form">
+        <div class="search-row">
+          <input id="q" type="search" placeholder="IPA, Portland, Duvel, chocolate stout..." autocomplete="off" aria-label="Beer search" />
+          <button id="go" type="submit" disabled>Pour</button>
+        </div>
+        <p class="ready" id="ready">Zeus · ready</p>
+        <p class="hint">Enter to pour · <a class="github-hint" href="https://github.com/Koten-ai-org/demo_beer_sample" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://github.com/Koten-ai-org/demo_beer_sample/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">BSD-3-Clause</a></p>
       </form>
-      <p class="ready" id="ready">Zeus · ready</p>
-    </div>
-  </section>
-  <main class="board">
-    <div class="chips" id="chips"></div>
-    <div class="section-head">
-      <h2 id="section-title">Beers</h2>
-      <div class="meta" id="meta"></div>
-    </div>
-    <div class="cards" id="cards"></div>
-    <nav class="pager" id="pager" hidden aria-label="Pages"></nav>
-  </main>
+    </section>
+  </div>
   <script>
     const CHIPS = ["All", "IPA", "Porter", "Stout", "Pale Ale", "Lager", "Pilsner", "Wheat", "Belgian", "Amber", "Brown Ale", "Hefeweizen", "Barleywine"];
     const chipsEl = document.getElementById("chips");
@@ -267,9 +372,11 @@
     const qEl = document.getElementById("q");
     const goEl = document.getElementById("go");
     const titleEl = document.getElementById("section-title");
+    const threadEl = document.getElementById("thread");
+    const answerEl = document.getElementById("answer");
+    const facetsEl = document.getElementById("facets");
     const pageParams = new URLSearchParams(location.search);
     const PAGE_SIZE = 24;
-    let mode = "beers";
     let pageIndex = 1;
     let pagingOn = false;
     let requestToken = 0;
@@ -300,21 +407,19 @@
       [...chipsEl.children].forEach((c) => c.classList.toggle("on", c.textContent === label));
     }
 
-    function setMode(next) {
-      mode = next === "breweries" ? "breweries" : "beers";
-      document.getElementById("mode-beers").classList.toggle("on", mode === "beers");
-      document.getElementById("mode-breweries").classList.toggle("on", mode === "breweries");
-      titleEl.textContent = mode === "breweries" ? "Breweries" : "Beers";
-      chipsEl.hidden = mode === "breweries";
-      qEl.value = "";
-      pageIndex = 1;
-      rememberPage();
-      setChip(mode === "beers" ? "All" : "");
-      loadList();
+    function clearThread() {
+      threadEl.replaceChildren();
+      answerEl.hidden = true;
+      answerEl.textContent = "";
     }
 
-    document.getElementById("mode-beers").addEventListener("click", () => setMode("beers"));
-    document.getElementById("mode-breweries").addEventListener("click", () => setMode("breweries"));
+    function pushYou(query) {
+      const bubble = document.createElement("p");
+      bubble.className = "you";
+      bubble.textContent = query;
+      threadEl.appendChild(bubble);
+      bubble.scrollIntoView({ block: "nearest" });
+    }
 
     const MARKS = {
       pint: "pint",
@@ -371,9 +476,6 @@
         if (card.brewery) bits.push(card.brewery);
         if (place) bits.push(place);
         return bits.join(" · ");
-      }
-      if (mode === "breweries") {
-        return place || card.category || card.style || "";
       }
       return [card.style, card.brewery].filter(Boolean).join(" · ");
     }
@@ -453,6 +555,32 @@
       pager.innerHTML = parts.join("");
     }
 
+    function renderFacets(cards) {
+      const counts = new Map();
+      cards.forEach((card) => {
+        const label = String((card && (card.style || card.category)) || "").trim();
+        if (!label) return;
+        counts.set(label, (counts.get(label) || 0) + 1);
+      });
+      const rows = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      if (!rows.length) {
+        facetsEl.innerHTML = '<p class="facet-note">Styles show up with the cards.</p>';
+        return;
+      }
+      facetsEl.innerHTML = rows.map(([label, count]) => {
+        const safe = escapeHtml(label);
+        return '<button type="button" class="facet" data-facet="' + safe + '" aria-label="' + safe + ", " + count + '"><span class="facet-name">' + safe + '</span><span class="facet-count">' + count + "</span></button>";
+      }).join("");
+    }
+
+    function markFacet(label) {
+      const want = String(label || "").trim().toLowerCase();
+      facetsEl.querySelectorAll("button").forEach((button) => {
+        const name = String(button.dataset.facet || "").trim().toLowerCase();
+        button.classList.toggle("on", want !== "" && name === want);
+      });
+    }
+
     function paint(data) {
       pagingOn = !!(data && data.paging === true);
       if (data && data.paged) {
@@ -476,13 +604,21 @@
       const path = (hops.length ? hops : rawPath).join(" → ");
       const lede = data.lede || "";
       titleEl.title = lede;
+      if (searching && lede) {
+        answerEl.hidden = false;
+        answerEl.textContent = lede;
+      } else {
+        answerEl.hidden = true;
+        answerEl.textContent = "";
+      }
       metaEl.textContent = rangeLabel(data, named.length) + (path ? " · " + path : "");
       renderPager(data);
+      renderFacets(named);
+      markFacet(searching ? qEl.value : "");
       if (!named.length) {
-        const noun = mode === "breweries" ? "breweries" : "beers";
         const empty = data && data.empty_message
           ? String(data.empty_message)
-          : "No " + noun + " matched.";
+          : "No beers matched.";
         if (data && data.empty_message) metaEl.textContent = empty;
         cardsEl.innerHTML = '<div class="empty">' + escapeHtml(empty) + "</div>";
         return;
@@ -527,11 +663,11 @@
     }
 
     function loadList(scroll) {
+      clearThread();
       const params = new URLSearchParams();
       params.set("limit", String(PAGE_SIZE));
       if (pagingOn && pageIndex > 1) params.set("offset", String((pageIndex - 1) * PAGE_SIZE));
-      const path = mode === "breweries" ? "/api/breweries" : "/api/beers";
-      return run(path + "?" + params.toString(), scroll);
+      return run("/api/beers?" + params.toString(), scroll);
     }
 
     function goPage(page) {
@@ -559,6 +695,7 @@
       if (debug) params.set("debug", debug);
       const match = CHIPS.find((label) => label.toLowerCase() === query.toLowerCase());
       setChip(match || "");
+      pushYou(query);
       const data = await run("/api/search?" + params.toString());
       if (data && typeof window.appendTraceCard === "function") {
         window.appendTraceCard(query, data);
@@ -611,16 +748,19 @@
       if (!Number.isFinite(page) || page < 1) return;
       goPage(page);
     });
+    facetsEl.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const label = button.dataset.facet || "";
+      if (!label) return;
+      qEl.value = label;
+      const match = CHIPS.find((chip) => chip.toLowerCase() === label.toLowerCase());
+      setChip(match || "");
+      search(label);
+    });
 
     async function start() {
       await loadConfig();
-      if ((pageParams.get("entity") || "").toLowerCase().startsWith("brew")) {
-        mode = "breweries";
-        document.getElementById("mode-beers").classList.remove("on");
-        document.getElementById("mode-breweries").classList.add("on");
-        titleEl.textContent = "Breweries";
-        chipsEl.hidden = true;
-      }
       if (pageParams.get("q")) {
         qEl.value = pageParams.get("q");
         search(pageParams.get("q"));

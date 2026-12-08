@@ -51,13 +51,14 @@ Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/). To point the container at
 
 ## On the page
 
-- **Beers** loads 24 cards.
-- **Breweries** loads the brewery list and hides the style chips.
+The page is one search. A left rail holds fast searches and the facet results from the cards on screen. The main pane keeps the question as a chat line, then the beer tiles, over the four-beer photo. The composer sits at the bottom of that pane. [GitHub](https://github.com/Koten-ai-org/demo_beer_sample) is linked from the top bar and from the line under the box.
+
+- The beer list loads 24 cards.
 - **All** clears the box and reloads the beer list.
-- A style chip, or **Pour**, sends the box text to search. Both need `LLM_API_KEY` in the running process. The line under the box gives the reason when the key is missing.
-- [http://127.0.0.1:8090/?debug=true](http://127.0.0.1:8090/?debug=true) opts the Pour into Zeus rewind. The lightning toggle is bottom-left. The page loads `zeus_client_chat_trace/latest` from the CDN. Beer and brewery lists do not mount a trace card. Hub for that panel is `http://zeus-dev.local:9091`, not public Zeus `:8080`.
-- The box keeps the question. [http://127.0.0.1:8090/search?q=Duvel](http://127.0.0.1:8090/search?q=Duvel) opens that search. `?entity=brewery` opens on Breweries. `?page=2` asks for the next list page. Next stays hidden when the catalog repeats page 1. The page keeps `debug` on the URL.
-- A result with no beer or brewery name shows the empty state.
+- A style chip, a facet, or **Pour** sends the box text to search. Each needs `LLM_API_KEY` in the running process. The line under the box gives the reason when the key is missing. A facet names its style and count, so it stays distinct from a fast-search chip.
+- [http://127.0.0.1:8090/?debug=true](http://127.0.0.1:8090/?debug=true) opts the Pour into Zeus rewind. The lightning toggle is bottom-left. The page loads `zeus_client_chat_trace/latest` from the CDN. Beer lists do not mount a trace card. Hub for that panel is `http://zeus-dev.local:9091`, not public Zeus `:8080`.
+- The box keeps the question, and the thread keeps that question above the tiles. [http://127.0.0.1:8090/search?q=Duvel](http://127.0.0.1:8090/search?q=Duvel) opens that search. `?entity=brewery` still lists beers. `?page=2` asks for the next list page. Next stays hidden when the catalog repeats page 1. The page keeps `debug` on the URL.
+- A result with no beer name shows the empty state.
 
 Queries that match this catalog: `IPA`, `Porter`, `Duvel`, and `What beers are made from fruits?`.
 
@@ -69,10 +70,10 @@ Style chips: All, IPA, Porter, Stout, Pale Ale, Lager, Pilsner, Wheat, Belgian, 
 | --- | --- |
 | `GET /api/config` | Page load. Fills the host, scope, and kicker. `pour_enabled` turns Pour on. |
 | `GET /api/beers?limit=24` | Beer list. `offset` is sent from page 2 onward, after paging is on. |
-| `GET /api/breweries?limit=24` | Brewery list. Same paging. |
-| `GET /api/search?q=…&limit=24` | Pour. The question text is the search. The tab does not add an entity. An empty box reloads the list. `?debug=true` (also `1`, `yes`, or `on`) sets rewind on that Pour and returns `trace`. Beer and brewery lists do not. |
+| `GET /api/breweries?limit=24` | Brewery list on the server. The page lists beers. |
+| `GET /api/search?q=…&limit=24` | Pour, a style chip, or a facet. The question text is the search. The request leaves off an entity. An empty box reloads the beer list. `?debug=true` (also `1`, `yes`, or `on`) sets rewind on that Pour and returns `trace`. The beer list does not. |
 
-Cards use `name`. A Pour result shows the fields the question asked for, including fields from a joined entity, while the current tab stays selected. That line includes `style`, `brewery`, and `city` / `state` / `country` when the result already has them. The Beers and Breweries controls stay the Direct lists. A brewery list line uses `city`, `state`, and `country`. `abv` draws the badge when it is a number other than zero.
+Cards use `name`. A Pour result shows the fields the question asked for, including fields from a joined entity. That line includes `style`, `brewery`, and `city` / `state` / `country` when the result already has them. The beer list line uses `style` and `brewery`. `abv` draws the badge when it is a number other than zero. The lede is the `title` of the section heading and the reply above the tiles.
 
 ## Env
 
@@ -123,7 +124,7 @@ python -m playwright install chromium
 python -m pytest e2e
 ```
 
-`python -m pytest e2e` stubs `/api/*`. It does not call Zeus. `python -m pytest e2e -m live` loads the beer list, the brewery list, and paging from Zeus on port 8080. `python -m pytest e2e -m pour` runs an IPA chip, `Duvel`, `What beers are made from fruits?`, and the `?debug=true` trace. Pour needs `LLM_API_KEY` in `.env`.
+`python -m pytest e2e` stubs `/api/*`. It does not call Zeus. `python -m pytest e2e -m live` loads the beer list, the facet results, and paging from Zeus on port 8080. `python -m pytest e2e -m pour` runs an IPA chip, `Duvel`, `What beers are made from fruits?`, and the `?debug=true` trace. Pour needs `LLM_API_KEY` in `.env`.
 
 How a suite starts, what each GitHub job runs, and when a tag becomes a release is in [Workflows](docs/workflows.md).
 

@@ -10,7 +10,7 @@ The app version is the `version=` argument of `FastAPI(...)` in `main.py`. A rel
 | --- | --- | --- | --- | --- |
 | `python -m pytest tests` | | | | File contracts and mocked catalog calls. No browser. |
 | `python -m pytest e2e` | unmarked | closed port | empty | The page, with `/api/*` answered by the test. |
-| `python -m pytest e2e -m live` | `live` | your `ZEUS_URL` | empty | Beer list, brewery list, and paging. |
+| `python -m pytest e2e -m live` | `live` | your `ZEUS_URL` | empty | Beer list, facet results, and paging. |
 | `python -m pytest e2e -m pour` | `pour` | your `ZEUS_URL` | required | Pour, a Duvel card, and the debug trace. |
 
 `e2e/pytest.ini` adds `-m "not live and not pour"` for a plain `pytest e2e`. A command-line `-m` replaces that filter, so `-m live` runs only the live tests and `-m pour` runs only the Pour tests.
@@ -43,22 +43,22 @@ The fixture waits up to 120 seconds for `/healthz`. Startup waits on catalog syn
 The checks:
 
 *   `/api/config` fills the host, the scope, and the kicker. With Pour off, the button and the box stay disabled and the ready line shows the missing-key reason. With Pour on, the ready line shows the stubbed Zeus version.
-*   Beers renders 24 cards. The subline is style and brewery. ABV is drawn for 8.5 and omitted for 0.
-*   Breweries hides the chips and shows city, state, and country.
-*   **All** clears the box and reloads the beer list. **Porter** puts that label in the box and calls `/api/search` with no `entity` parameter. **Pour** submits the box the same way.
-*   `/search?q=Duvel` opens that search. `/?entity=brewery` opens on Breweries.
+*   The beer list renders 24 cards. The subline is style and brewery. ABV is drawn for 8.5 and omitted for 0. Facet results count those styles. A facet button names the style and the count.
+*   **All** clears the box and reloads the beer list. **Porter** puts that label in the box and calls `/api/search` with no `entity` parameter. **Pour** submits the box the same way. The question stays in the thread above the tiles.
+*   `/search?q=Duvel` opens that search. `/?entity=brewery` still loads `/api/beers` and leaves the style chips visible. The page has no Beers or Breweries toggle.
 *   **Next** requests `/api/beers` with `offset=24`. A later page with no total and `paging: false` hides the pager. That is the shape the app returns when page 2 repeats page 1.
 *   `/?page=2` still loads the list when that payload says paging is off, and the pager stays hidden.
 *   A result with no `name` shows `No beers matched.`
-*   `/?debug=true` shows the lightning toggle. The beer list and the brewery list do not add a trace card. Pour does, and `debug=true` stays on the search URL.
-*   At 1280px the card grid has four columns and the search row is horizontal. At 390px the grid has one column and the search row stacks. The layout breaks at 640px.
+*   `/?debug=true` shows the lightning toggle. The beer list does not add a trace card. Pour does, and `debug=true` stays on the search URL.
+*   GitHub links to `https://github.com/Koten-ai-org/demo_beer_sample` from the top bar and from the line under the box.
+*   At 1280px the card grid has four columns and the search row is horizontal. The main pane paints `hero.jpg` behind the tiles. At 390px the grid has one column and the search row stacks. The layout breaks at 640px.
 
 ### Live suite
 
 `e2e/test_live.py` does not stub `/api/*`. The page calls the app, and the app calls Zeus.
 
-*   The beer list shows at least one named card, the chips are visible, and Beers stays selected.
-*   Breweries hides the chips and shows named cards.
+*   The beer list shows at least one named card, the chips stay visible, and the section heading stays Beers.
+*   Facet results show a style button, or the note that styles show up with the cards.
 *   When **Next** is visible it is clicked and the next page must finish without an error line. When the catalog repeats page 1, the pager stays hidden.
 
 A card-less response fails the test with the text of `#meta`.
@@ -67,10 +67,10 @@ A card-less response fails the test with the text of `#meta`.
 
 `e2e/test_pour.py` needs the process to report `pour_enabled: true`. The button stays disabled until `LLM_API_KEY`, `XAI_API_KEY`, or `OPENAI_API_KEY` is set, and the test fails on that.
 
-*   The IPA chip writes `IPA` into the box. The turn must finish on the Beers tab, as cards or as the empty state, with no `Error:` line.
-*   `Duvel` must render a card whose text includes Duvel, with Beers still selected.
-*   `What beers are made from fruits?` must finish on the Beers tab with a non-empty lede. The lede is the `title` of the section heading. Named cards are optional: this catalog turn can return the lede and zero cards.
-*   `/?debug=true` loads the real CDN script. The lightning toggle is `#debug-toggle`. After the beer list and after Breweries, `#debug-panel` keeps the class `is-hidden`. After Pour the panel opens, and `debug=true` remains on the URL.
+*   The IPA chip writes `IPA` into the box and into the thread. The turn must finish as cards or as the empty state, with the chips still visible and no `Error:` line.
+*   `Duvel` must render a card whose text includes Duvel, and the latest thread line is that question.
+*   `What beers are made from fruits?` must finish with a non-empty lede. The lede is the `title` of the section heading and the text of `#answer`. Named cards are optional: this catalog turn can return the lede and zero cards.
+*   `/?debug=true` loads the real CDN script. The lightning toggle is `#debug-toggle`. After the beer list and after **All**, `#debug-panel` keeps the class `is-hidden`. After Pour the panel opens, and `debug=true` remains on the URL.
 
 Pour waits up to 180 seconds for a turn.
 

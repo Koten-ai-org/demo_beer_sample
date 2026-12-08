@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from playwright.sync_api import expect
 
@@ -15,16 +13,15 @@ def test_live_beers(page) -> None:
     page.goto("/")
     expect_cards(page)
     expect(page.locator("#chips")).to_be_visible()
-    expect(page.locator("#mode-beers")).to_have_class(re.compile(r"\bon\b"))
+    expect(page.locator("#section-title")).to_have_text("Beers")
 
 
 @pytest.mark.live
-def test_live_breweries(page) -> None:
+def test_live_facets(page) -> None:
     page.goto("/")
-    page.locator("#mode-breweries").click()
-    expect(page.locator("#chips")).to_be_hidden()
     expect_cards(page)
-    expect(page.locator("#section-title")).to_have_text("Breweries")
+    expect(page.locator("#chips")).to_be_visible()
+    expect(page.locator("#facets button, #facets .facet-note").first).to_be_visible()
 
 
 @pytest.mark.live

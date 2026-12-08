@@ -19,11 +19,13 @@ def test_pour_chip_and_duvel(page) -> None:
     expect(page.locator("#q")).to_have_value("IPA")
     expect_settled(page, timeout=180_000)
     expect(page.locator("article.card, .empty").first).to_be_visible()
-    expect(page.locator("#mode-beers")).to_have_class(re.compile(r"\bon\b"))
+    expect(page.locator("#chips")).to_be_visible()
+    expect(page.locator(".you").last).to_have_text("IPA")
     page.locator("#q").fill("Duvel")
     page.locator("#go").click()
     expect(page.locator("article.card").filter(has_text="Duvel").first).to_be_visible()
-    expect(page.locator("#mode-beers")).to_have_class(re.compile(r"\bon\b"))
+    expect(page.locator(".you").last).to_have_text("Duvel")
+    expect(page.locator("#chips")).to_be_visible()
 
 
 @pytest.mark.pour
@@ -37,7 +39,8 @@ def test_pour_fruits_question(page) -> None:
     expect(page.locator("article.card, .empty").first).to_be_visible()
     lede = page.locator("#section-title").get_attribute("title") or ""
     assert lede.strip()
-    expect(page.locator("#mode-beers")).to_have_class(re.compile(r"\bon\b"))
+    expect(page.locator("#answer")).to_have_text(lede.strip())
+    expect(page.locator("#chips")).to_be_visible()
 
 
 @pytest.mark.pour
@@ -48,7 +51,7 @@ def test_pour_debug_trace(page) -> None:
     expect(page.locator("#debug-toggle")).to_be_visible(timeout=30_000)
     expect_cards(page)
     expect(page.locator("#debug-panel")).to_have_class(re.compile(r"\bis-hidden\b"))
-    page.locator("#mode-breweries").click()
+    page.get_by_role("button", name="All", exact=True).click()
     expect_cards(page)
     expect(page.locator("#debug-panel")).to_have_class(re.compile(r"\bis-hidden\b"))
     assert "debug=true" in page.url
