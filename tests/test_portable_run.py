@@ -545,6 +545,47 @@ def test_beer_detail_reads_the_brewery_from_the_fk(monkeypatch) -> None:
     assert "trace" not in plain_body
 
 
+def test_brewery_key_resolves_a_doc_key_to_a_node_id(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    calls: list[tuple] = []
+
+    async def fake_verb(name, body, **_kwargs):
+        calls.append((name, body))
+        if body.get("ids") == ["ballast_point_brewing"]:
+            return _data_result(
+                rows=[
+                    {
+                        "id": "n_060d7c43ef16b9",
+                        "doc_key": "ballast_point_brewing",
+                        "name": "Ballast Point Brewing",
+                    }
+                ],
+                req_id="req-key",
+            )
+        return _data_result(rows=[], req_id="req-miss")
+
+    _main, pour_calls = _install_pour(monkeypatch, _pour_turn())
+    runtime = _main._runtime()
+    runtime.data = type("Data", (), {"verb": staticmethod(fake_verb)})()
+
+    with TestClient(_main.app) as client:
+        found = client.get("/api/brewery/key/ballast_point_brewing")
+        rejected = client.get("/api/brewery/key/n_duvel")
+        missing = client.get("/api/brewery/key/no_such_brewery")
+    assert found.status_code == 200
+    body = found.json()
+    assert body["id"] == "n_060d7c43ef16b9"
+    assert body["doc_key"] == "ballast_point_brewing"
+    assert body["name"] == "Ballast Point Brewing"
+    assert body["path"] == ["project"]
+    assert rejected.status_code == 404
+    assert missing.status_code == 404
+    assert calls[0] == ("project", {"ids": ["ballast_point_brewing"], "fields": ["name"]})
+    assert len(calls) == 2
+    assert pour_calls == []
+
+
 # Overlay assigns these directly. Record them with monkeypatch before the call
 # so teardown restores keys the function creates.
 _OVERLAY_WRITES = (

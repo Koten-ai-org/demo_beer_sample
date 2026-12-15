@@ -33,13 +33,16 @@ def test_beers_render_cards_style_brewery_and_abv(page, stub) -> None:
 def test_fast_searches_and_facets_stay_on_the_rail(page, stub) -> None:
     page.goto("/")
     expect(page.locator("#chips")).to_be_visible()
-    expect(page.get_by_role("button", name="Porter", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="What beers are porters?", exact=True)).to_be_visible()
     expect(page.locator("#facets button")).to_have_count(2)
     ipa = page.locator("#facets button[aria-label='IPA, 23']")
     expect(ipa).to_be_visible()
     ipa.click()
-    expect(page.locator("#q")).to_have_value("IPA")
-    expect(page.locator("#meta")).to_have_text(POUR_REASON)
+    expect(page.locator("#q")).to_have_value("")
+    expect(ipa).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("article.card").filter(has_text="Duvel")).to_be_hidden()
+    expect(page.locator("article.card").filter(has_text="Sample Beer 2")).to_be_visible()
+    expect(page.locator("#meta")).to_have_text("23 of 24 · IPA")
     assert not any("/api/search?" in url for url in stub.urls)
     assert not any("/api/breweries?" in url for url in stub.urls)
 
@@ -48,7 +51,7 @@ def test_all_clears_the_box_and_reloads_the_list(page, stub) -> None:
     page.goto("/")
     expect(page.locator("article.card").first).to_be_visible()
     page.locator("#q").evaluate("(el) => { el.value = 'IPA'; }")
-    page.get_by_role("button", name="All", exact=True).click()
+    page.get_by_role("button", name="New chat", exact=True).click()
     expect(page.locator("#q")).to_have_value("")
     beers = [url for url in stub.urls if "/api/beers?" in url]
     assert len(beers) >= 2
@@ -60,9 +63,9 @@ def test_chip_and_pour_submit_the_box(page, stub) -> None:
     page.goto("/")
     expect(page.locator("#ready")).to_have_text("Zeus test · ready")
     expect(page.locator("#go")).to_be_enabled()
-    page.get_by_role("button", name="Porter", exact=True).click()
-    expect(page.locator("#q")).to_have_value("Porter")
-    porter = [url for url in stub.urls if "/api/search?" in url and "q=Porter" in url]
+    page.get_by_role("button", name="What beers are porters?", exact=True).click()
+    expect(page.locator("#q")).to_have_value("What beers are porters?")
+    porter = [url for url in stub.urls if "/api/search?" in url and "porters" in url]
     assert porter
     assert "entity=" not in porter[-1]
     page.locator("#q").fill("Duvel")
@@ -95,15 +98,19 @@ def test_entity_query_stays_on_the_beer_list(page, stub) -> None:
     assert not any("/api/breweries?" in url for url in stub.urls)
 
 
-def test_facet_pours_the_style(page, stub) -> None:
+def test_facet_filters_without_a_search(page, stub) -> None:
     stub.config = config_payload(pour=True)
     page.goto("/")
-    page.locator("#facets button[aria-label='IPA, 23']").click()
-    expect(page.locator("#q")).to_have_value("IPA")
-    expect(page.locator(".you").last).to_have_text("IPA")
-    poured = [url for url in stub.urls if "/api/search?" in url and "q=IPA" in url]
-    assert poured
-    assert "entity=" not in poured[-1]
+    ipa = page.locator("#facets button[aria-label='IPA, 23']")
+    ipa.click()
+    expect(page.locator("#q")).to_have_value("")
+    expect(page.locator(".you")).to_have_count(0)
+    expect(ipa).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("article.card").filter(has_text="Duvel")).to_be_hidden()
+    assert not any("/api/search?" in url for url in stub.urls)
+    ipa.click()
+    expect(ipa).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("article.card").filter(has_text="Duvel")).to_be_visible()
 
 
 def test_github_links_the_repo(page, stub) -> None:
@@ -169,7 +176,7 @@ def test_debug_keeps_the_toggle_and_traces_only_a_pour(page, stub) -> None:
     expect(page.locator("#debug-toggle")).to_be_visible()
     expect(page.locator("article.card").first).to_be_visible()
     expect(page.locator(".trace-card")).to_have_count(0)
-    page.get_by_role("button", name="All", exact=True).click()
+    page.get_by_role("button", name="New chat", exact=True).click()
     expect(page.locator("article.card").first).to_be_visible()
     expect(page.locator(".trace-card")).to_have_count(0)
     assert "debug=true" in page.url

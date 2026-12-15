@@ -16,6 +16,7 @@ import os
 import tempfile
 import time
 import uuid
+from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,9 @@ _BEER_DETAIL_FIELDS = (
     "brewery_id.state",
     "brewery_id.country",
 )
+# A slim search hit is a source doc key. project accepts that key in ids
+# and returns the beer name, style, and brewery. get does not.
+_DOC_KEY_FIELDS = _BEER_DETAIL_FIELDS + ("type", "city", "state", "country")
 
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _list_checked = False
@@ -304,6 +308,47 @@ _CARD_LIST_KEYS = ('rows', 'items', 'results', 'entities', 'matches', 'nodes', '
 
 _CARD_FILTER_KEYS = frozenset({'offset', 'query_text', 'entity_type', 'where', 'query', 'return', 'limit', 'predicates'})
 
+# Shown on a brewery sheet when the record has them. Internal keys stay off the sheet.
+_BREWERY_CONTACT_KEYS = (
+    "phone",
+    "website",
+    "code",
+    "address",
+    "street",
+    "postal_code",
+    "zip",
+)
+_FACT_SKIP = frozenset({
+    "id",
+    "node_id",
+    "name",
+    "title",
+    "type",
+    "entity_type",
+    "entity",
+    "style",
+    "category",
+    "abv",
+    "ibu",
+    "srm",
+    "brewery",
+    "brewery_id",
+    "description",
+    "city",
+    "state",
+    "country",
+    "doc_key",
+    "source",
+    "mode",
+    "scope",
+    "snippet",
+    "metadata",
+    "body",
+    "node",
+    "score",
+    *_BREWERY_CONTACT_KEYS,
+})
+
 _HOP_TITLES = frozenset({'order', 'pipeline', 'get', 'traverse', 'return', 'search', 'find', 'project', 'describe', 'enrich'})
 
 def _parse_blob(payload: Any) -> Any:
@@ -343,6 +388,27 @@ def _fill_missing(merged: dict[str, Any], extra: Any) -> None:
     for key, val in extra.items():
         if merged.get(key) in (None, ""):
             merged[key] = val
+
+def _entity_kind(*values: Any) -> str:
+    """Beer or Brewery from a type field. Anything else stays blank."""
+    for value in values:
+        text = _text_value(value).casefold()
+        if text in {"brewery", "breweries"}:
+            return "Brewery"
+        if text in {"beer", "beers"}:
+            return "Beer"
+    return ""
+
+
+def _as_dict(payload: Any) -> dict[str, Any] | None:
+    """A dict, or a mapping copied into one. Strings parse when they are JSON."""
+    parsed = _parse_blob(payload)
+    if isinstance(parsed, dict):
+        return parsed
+    if isinstance(parsed, Mapping):
+        return {str(key): value for key, value in parsed.items()}
+    return None
+
 
 def _joined_brewery(row: dict[str, Any]) -> tuple[str, str, str, str]:
     """Brewery name and place from the row or a joined brewery object.
@@ -411,9 +477,14 @@ def _card_from_row(row: dict[str, Any]) -> dict[str, Any] | None:
         signals["state"] = state
     if country:
         signals["country"] = country
-    if not any(
+    kind = _entity_kind(merged.get("type"), merged.get("entity_type"), merged.get("entity"))
+    ident = str(merged.get("id") or merged.get("node_id") or "")
+    has_display = any(
         key in signals and signals.get(key) not in (None, "") for key in _CARD_DISPLAY_KEYS
-    ):
+    )
+    # A find hit for a brewery is often only a name, a type, and an n_ id.
+    # A where-bag has none of those, so it still drops.
+    if not has_display and not kind and not ident.startswith("n_"):
         return None
     description = merged.get("description") or ""
     if not isinstance(description, str):
@@ -427,6 +498,7 @@ def _card_from_row(row: dict[str, Any]) -> dict[str, Any] | None:
     return {
         "id": str(merged.get("id") or merged.get("node_id") or ""),
         "name": name.strip(),
+        "type": kind,
         "style": merged.get("style") or "",
         "category": merged.get("category") or "",
         "abv": merged.get("abv"),
@@ -449,6 +521,8 @@ def _merge_cards(prev: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
         base, extra = dict(prev), new
     if not base.get("id") and extra.get("id"):
         base["id"] = extra["id"]
+    if not base.get("type") and extra.get("type"):
+        base["type"] = extra["type"]
     for key in _CARD_SCORE_KEYS:
         if base.get(key) in (None, "") and extra.get(key) not in (None, ""):
             base[key] = extra[key]
@@ -470,14 +544,13 @@ def collect_beer_cards(blobs: list[Any], *, limit: int = 50) -> list[dict[str, A
     def walk(payload: Any, depth: int = 0) -> None:
         if depth > 8:
             return
-        payload = _parse_blob(payload)
-        if payload is None:
-            return
-        if isinstance(payload, list):
-            for item in payload:
+        parsed = _parse_blob(payload)
+        if isinstance(parsed, list):
+            for item in parsed:
                 walk(item, depth + 1)
             return
-        if not isinstance(payload, dict):
+        payload = _as_dict(parsed)
+        if payload is None:
             return
         card = _card_from_row(payload)
         if card is not None:
@@ -502,6 +575,28 @@ def collect_beer_cards(blobs: list[Any], *, limit: int = 50) -> list[dict[str, A
             break
     return found[: max(0, limit)]
 
+def _public_doc_key(value: str) -> str:
+    """A brewery source key. A Zeus ``n_`` id is not a brewery_id."""
+    text = (value or "").strip()
+    allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+    if (
+        not text
+        or text.startswith("n_")
+        or len(text) > 180
+        or any(ch not in allowed for ch in text)
+    ):
+        return ""
+    return text
+
+
+def _doc_key_value(*values: Any) -> str:
+    for value in values:
+        key = _public_doc_key(_text_value(value))
+        if key:
+            return key
+    return ""
+
+
 def _pretty_label(value: Any) -> str:
     """Turn a doc-key token (``central_waters_brewing_company``) into words."""
     if not isinstance(value, str):
@@ -518,9 +613,10 @@ def _catalog_card(item: dict[str, Any]) -> dict[str, Any] | None:
     meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
     snippet = _parse_blob(item.get("snippet"))
     extra = snippet if isinstance(snippet, dict) else {}
+    body = _as_dict(item.get("body")) or {}
 
     def pick(*keys: str) -> Any:
-        for source in (item, meta, extra):
+        for source in (item, meta, extra, body):
             for key in keys:
                 val = source.get(key)
                 if val not in (None, ""):
@@ -534,14 +630,15 @@ def _catalog_card(item: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(description, str):
         description = ""
     assembled: dict[str, Any] = {}
-    for source in (extra, meta, item):
+    for source in (body, extra, meta, item):
         for key, val in source.items():
             if val not in (None, ""):
                 assembled[key] = val
     brewery, city, state, country = _joined_brewery(assembled)
-    return {
+    card: dict[str, Any] = {
         "id": str(pick("id", "node_id") or ""),
         "name": name.strip(),
+        "type": _entity_kind(pick("type", "entity_type", "entity")),
         "style": pick("style") or "",
         "category": pick("category") or "",
         "abv": pick("abv"),
@@ -552,6 +649,32 @@ def _catalog_card(item: dict[str, Any]) -> dict[str, Any] | None:
         "state": state,
         "country": country,
     }
+    doc_key = _doc_key_value(
+        item.get("doc_key"),
+        body.get("doc_key"),
+        extra.get("doc_key"),
+        item.get("source"),
+    )
+    if doc_key:
+        card["doc_key"] = doc_key
+    for key in _BREWERY_CONTACT_KEYS:
+        text = _text_value(pick(key))
+        if text:
+            card[key] = text
+    if card.get("type") == "Brewery":
+        facts: dict[str, str] = {}
+        for source in (extra, meta, body):
+            if not isinstance(source, dict):
+                continue
+            for key, val in source.items():
+                if key in card or key in facts or key in _FACT_SKIP:
+                    continue
+                text = _text_value(val)
+                if text and len(text) <= 180:
+                    facts[str(key)] = text
+        if facts:
+            card["facts"] = facts
+    return card
 
 def list_total(raw: Any) -> int | None:
     """A missing total stays missing. JSON null is not zero."""
@@ -653,12 +776,13 @@ def collect_node_ids(blobs: list[Any]) -> list[str]:
     def walk(payload: Any, depth: int = 0) -> None:
         if depth > 8:
             return
-        payload = _parse_blob(payload)
-        if isinstance(payload, list):
-            for item in payload:
+        parsed = _parse_blob(payload)
+        if isinstance(parsed, list):
+            for item in parsed:
                 walk(item, depth + 1)
             return
-        if not isinstance(payload, dict):
+        payload = _as_dict(parsed)
+        if payload is None:
             return
         for key in ("id", "node_id"):
             value = payload.get(key)
@@ -678,6 +802,111 @@ def collect_node_ids(blobs: list[Any]) -> list[str]:
     for blob in blobs:
         walk(blob)
     return found
+
+
+def collect_doc_keys(blobs: list[Any]) -> list[str]:
+    """Source doc keys from a slim search hit. An n_ id is not a doc key."""
+    found: list[str] = []
+
+    def add(value: Any) -> None:
+        if not isinstance(value, str):
+            return
+        text = value.strip()
+        if not text or text.startswith("n_") or text in found or _is_hop_title(text):
+            return
+        found.append(text)
+
+    def walk(payload: Any, depth: int = 0) -> None:
+        if depth > 8:
+            return
+        parsed = _parse_blob(payload)
+        if isinstance(parsed, list):
+            for item in parsed:
+                walk(item, depth + 1)
+            return
+        payload = _as_dict(parsed)
+        if payload is None:
+            return
+        for key in ("doc_keys", "src_keys"):
+            raw = payload.get(key)
+            if isinstance(raw, list):
+                for value in raw:
+                    add(value)
+        node = payload.get("node") if isinstance(payload.get("node"), dict) else None
+        if isinstance(node, dict):
+            name = node.get("name") or node.get("title")
+            named = isinstance(name, str) and bool(name.strip()) and not _is_hop_title(name)
+            if not named:
+                add(node.get("doc_key"))
+                add(node.get("source"))
+        for key, value in payload.items():
+            if key in _CARD_SKIP_KEYS:
+                continue
+            if isinstance(value, (dict, list, str)):
+                walk(value, depth + 1)
+
+    for blob in blobs:
+        walk(blob)
+    return found
+
+
+def _card_from_project_row(row: dict[str, Any]) -> dict[str, Any] | None:
+    """Card from a project row. Dotted brewery fields carry the place."""
+    card = _catalog_card(row)
+    if card is None:
+        return None
+    brewery_name = _text_value(_row_field(row, "brewery_id.name"))
+    if brewery_name:
+        card["brewery"] = brewery_name
+    for key, field in (
+        ("city", "brewery_id.city"),
+        ("state", "brewery_id.state"),
+        ("country", "brewery_id.country"),
+    ):
+        text = _text_value(_row_field(row, field))
+        if text:
+            card[key] = text
+    if not card.get("id"):
+        card["id"] = _text_value(row.get("id") or row.get("node_id"))
+    if not _entity_kind(card.get("type")):
+        card["type"] = _entity_kind(row.get("type")) or "Beer"
+    return card
+
+
+async def _hydrate_doc_keys(
+    rt: ZeusRuntime, keys: list[str], cap: int
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Named cards from Direct project. Slim search hits only carry doc keys."""
+    chosen: list[str] = []
+    for key in keys:
+        if key.startswith("n_") or key in chosen:
+            continue
+        chosen.append(key)
+        if len(chosen) >= max(0, cap):
+            break
+    if not chosen:
+        return [], []
+    try:
+        proj = await rt.data.verb(
+            "project",
+            {"ids": chosen, "fields": list(_DOC_KEY_FIELDS)},
+        )
+    except ZeusClientError:
+        return [], []
+    if not getattr(proj, "ok", False):
+        return [], []
+    by_key: dict[str, dict[str, Any]] = {}
+    for row in _result_rows(proj):
+        doc = _text_value(row.get("doc_key"))
+        if doc and doc not in by_key:
+            by_key[doc] = row
+    cards: list[dict[str, Any]] = []
+    for key in chosen:
+        row = by_key.get(key)
+        card = _card_from_project_row(row) if isinstance(row, dict) else None
+        if card is not None:
+            cards.append(card)
+    return cards, _verb_req_ids(proj)
 
 
 async def _hydrate_node_ids(
@@ -853,7 +1082,7 @@ async def _read_beer(item_id: str) -> dict[str, Any]:
     ident = _public_node_id(item_id)
     rt = _runtime()
     try:
-        got = await rt.data.get({"ids": [ident], "include": ["body"]})
+        got = await _get_included(rt, [ident])
     except ZeusClientError as exc:
         raise HTTPException(
             status_code=502,
@@ -901,6 +1130,305 @@ async def _read_beer(item_id: str) -> dict[str, Any]:
         "path": path,
         "req_ids": req_ids,
     }
+
+
+def _row_node_id(row: dict[str, Any]) -> str:
+    """An ``n_`` id on a find row, including one nested under ``node``."""
+    for key in ("id", "node_id"):
+        ident = _text_value(row.get(key))
+        if ident.startswith("n_"):
+            return ident
+    node = row.get("node")
+    if isinstance(node, dict):
+        for key in ("id", "node_id"):
+            ident = _text_value(node.get(key))
+            if ident.startswith("n_"):
+                return ident
+    return ""
+
+
+async def _get_included(rt: ZeusRuntime, ids: list[str]) -> Any:
+    """Direct get of node bodies. One retry when the first result is empty."""
+    last_error: ZeusClientError | None = None
+    last: Any = None
+    for _attempt in range(2):
+        try:
+            got = await rt.data.get({"ids": ids, "include": ["body"]})
+        except ZeusClientError as exc:
+            last_error = exc
+            continue
+        last = got
+        if getattr(got, "ok", False) and _result_rows(got):
+            return got
+    if last is None and last_error is not None:
+        raise last_error
+    return last
+
+
+async def _read_brewery(item_id: str) -> dict[str, Any]:
+    """Direct get of one brewery. Snippet fields stay on the card.
+
+    A non-``n_`` id stays on the search route. ``/api/brewery/moortgat``
+    still asks Zeus to get that brewery by the search message.
+    """
+    ident = _public_node_id(item_id)
+    rt = _runtime()
+    try:
+        got = await _get_included(rt, [ident])
+    except ZeusClientError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": exc.public_message or str(exc)},
+        ) from exc
+    if not getattr(got, "ok", False):
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": getattr(got, "error", None) or "get failed",
+                "req_ids": _verb_req_ids(got),
+            },
+        )
+    item = _row_for_id(_result_rows(got), ident)
+    if not isinstance(item, dict):
+        raise HTTPException(status_code=404, detail="not found")
+    card = _catalog_card(item)
+    if card is None or not card.get("name"):
+        raise HTTPException(status_code=404, detail="not found")
+    card["type"] = "Brewery"
+    logger.info("brewery.detail id=%s", ident)
+    return {
+        "ok": True,
+        "item": card,
+        "path": ["get"],
+        "req_ids": _verb_req_ids(got),
+    }
+
+
+async def _brewery_id_for_key(doc_key: str) -> dict[str, Any]:
+    """Zeus node id for a brewery source key.
+
+    ``project`` accepts that key in ``ids``. ``get`` does not. The beer sheet
+    uses the id to open the brewery the same way a brewery tile does.
+    """
+    key = _public_doc_key(doc_key)
+    if not key:
+        raise HTTPException(status_code=404, detail="not found")
+    rt = _runtime()
+    try:
+        proj = await rt.data.verb("project", {"ids": [key], "fields": ["name"]})
+    except ZeusClientError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": exc.public_message or str(exc)},
+        ) from exc
+    if not getattr(proj, "ok", False):
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": getattr(proj, "error", None) or "project failed",
+                "req_ids": _verb_req_ids(proj),
+            },
+        )
+    row = next((item for item in _result_rows(proj) if _row_node_id(item)), None)
+    node_id = _row_node_id(row or {})
+    if not node_id:
+        raise HTTPException(status_code=404, detail="not found")
+    logger.info("brewery.key doc_key=%s id=%s", key, node_id)
+    return {
+        "ok": True,
+        "id": node_id,
+        "doc_key": _text_value((row or {}).get("doc_key")) or key,
+        "name": _text_value((row or {}).get("name")),
+        "path": ["project"],
+        "req_ids": _verb_req_ids(proj),
+    }
+
+
+def _brewery_beers_payload(
+    brewery: dict[str, Any],
+    items: list[dict[str, Any]],
+    req_ids: list[str],
+    path: list[str],
+) -> dict[str, Any]:
+    name = _text_value(brewery.get("name"))
+    title = f"Beers from {name}" if name else "Beers"
+    return {
+        "ok": True,
+        "items": items,
+        "cards": items,
+        "entity": "Beer",
+        "title": title,
+        "brewery": {
+            "id": _text_value(brewery.get("id")),
+            "name": name,
+            "city": _text_value(brewery.get("city")),
+            "state": _text_value(brewery.get("state")),
+            "country": _text_value(brewery.get("country")),
+            "doc_key": _text_value(brewery.get("doc_key")),
+        },
+        "lede": "",
+        "answer": "",
+        "paged": False,
+        "path": path,
+        "req_ids": req_ids,
+        "empty_message": "" if items else "No beers from this brewery.",
+    }
+
+
+async def _beers_for_brewery(
+    item_id: str,
+    *,
+    limit: int,
+    doc_key: str = "",
+    brewery_name: str = "",
+) -> dict[str, Any]:
+    """Beers whose brewery_id is this brewery's source key."""
+    cap = max(1, min(int(limit or PAGE_CAP), PAGE_CAP))
+    ident = (item_id or "").strip()
+    hinted = _public_doc_key(doc_key)
+    label = " ".join((brewery_name or "").split())[:180]
+    brewery: dict[str, Any] = {}
+    req_ids: list[str] = []
+    path = ["find"]
+    if ident.startswith("n_"):
+        detail: dict[str, Any] | None
+        try:
+            detail = await _read_brewery(ident)
+        except HTTPException as exc:
+            if exc.status_code != 404 or not hinted:
+                raise
+            detail = None
+        if detail is not None:
+            brewery = detail["item"] if isinstance(detail.get("item"), dict) else {}
+            for req_id in detail.get("req_ids") or []:
+                if req_id not in req_ids:
+                    req_ids.append(req_id)
+            path = ["get", "find"]
+            doc_key = _public_doc_key(_text_value(brewery.get("doc_key"))) or hinted
+        else:
+            brewery = {
+                "id": ident,
+                "doc_key": hinted,
+                "name": label or _pretty_label(hinted),
+            }
+            doc_key = hinted
+    else:
+        doc_key = _public_doc_key(ident) or hinted
+        if doc_key:
+            brewery = {
+                "doc_key": doc_key,
+                "name": label or _pretty_label(doc_key),
+            }
+    if label and not _text_value(brewery.get("name")):
+        brewery["name"] = label
+    if not doc_key:
+        return _brewery_beers_payload(
+            brewery, [], req_ids, ["get"] if ident.startswith("n_") else []
+        )
+
+    rt = _runtime()
+    try:
+        found = await rt.data.find(
+            {
+                "entity_type": "Beer",
+                "return": "rows",
+                "where": {"brewery_id": doc_key},
+                "limit": cap,
+            }
+        )
+    except ZeusClientError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": exc.public_message or str(exc)},
+        ) from exc
+    if not getattr(found, "ok", False):
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": getattr(found, "error", None) or "find failed",
+                "req_ids": _verb_req_ids(found),
+            },
+        )
+    for req_id in _verb_req_ids(found):
+        if req_id not in req_ids:
+            req_ids.append(req_id)
+    found_body = _verb_result(found)
+    raw_items = found_body.get("items") if isinstance(found_body.get("items"), list) else []
+    ids: list[str] = []
+    thin: list[dict[str, Any]] = []
+    for row in raw_items:
+        if not isinstance(row, dict):
+            continue
+        node_id = _row_node_id(row)
+        if node_id and node_id not in ids:
+            ids.append(node_id)
+        card = _catalog_card(row)
+        if card is None and isinstance(row.get("node"), dict):
+            card = _catalog_card(row["node"])
+        if card is not None:
+            thin.append(card)
+    items: list[dict[str, Any]] = []
+    if ids:
+        try:
+            got = await _get_included(rt, ids[:cap])
+        except ZeusClientError:
+            got = None
+        if got is not None and getattr(got, "ok", False):
+            if "get" not in path:
+                path.append("get")
+            for req_id in _verb_req_ids(got):
+                if req_id not in req_ids:
+                    req_ids.append(req_id)
+            by_id = {
+                str(row.get("id")): row
+                for row in (_verb_result(got).get("items") or [])
+                if isinstance(row, dict) and row.get("id")
+            }
+            for node_id in ids:
+                row = by_id.get(node_id)
+                card = _catalog_card(row) if isinstance(row, dict) else None
+                if card is not None:
+                    items.append(card)
+    if not items:
+        items = thin[:cap]
+    if items and any(card.get("name") and not card.get("style") for card in items):
+        project_ids = [
+            str(card.get("id"))
+            for card in items
+            if str(card.get("id") or "").startswith("n_")
+        ][:cap]
+        proj = None
+        if project_ids:
+            try:
+                proj = await rt.data.verb(
+                    "project",
+                    {"ids": project_ids, "fields": list(_BEER_DETAIL_FIELDS)},
+                )
+            except ZeusClientError:
+                proj = None
+        if proj is not None and getattr(proj, "ok", False):
+            if "project" not in path:
+                path.append("project")
+            for req_id in _verb_req_ids(proj):
+                if req_id not in req_ids:
+                    req_ids.append(req_id)
+            projected = [
+                card
+                for row in _result_rows(proj)
+                if (card := _card_from_project_row(row)) is not None
+            ]
+            if projected:
+                items = _overlay_cards(items, projected)
+    name = _text_value(brewery.get("name"))
+    for card in items:
+        card["type"] = "Beer"
+        if name:
+            card["brewery"] = name
+        for key in ("city", "state", "country"):
+            if brewery.get(key) and not card.get(key):
+                card[key] = brewery[key]
+    items.sort(key=lambda card: _text_value(card.get("name")).casefold())
+    return _brewery_beers_payload(brewery, items, req_ids, path)
 
 
 def _verb_req_ids(result: Any) -> list[str]:
@@ -1056,6 +1584,9 @@ async def _run_list(entity: str, *, limit: int, offset: int) -> dict[str, Any]:
                     items.append(card)
     if not items:
         items = thin
+    for card in items:
+        if not _entity_kind(card.get("type")):
+            card["type"] = entity
 
     returned = len(items)
     if not paging or returned == 0:
@@ -1172,6 +1703,36 @@ def _reusable_hit(
     return None, key, cap, ttl, now
 
 
+def _cards_need_place(cards: list[dict[str, Any]]) -> bool:
+    """A get of a slim search hit has the beer, and not the brewery's city."""
+    if not cards:
+        return False
+    return any(card.get("name") and not card.get("city") for card in cards)
+
+
+def _overlay_cards(
+    thin: list[dict[str, Any]], hydrated: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Keep the find rows, and fill city and description from Direct get."""
+    if not hydrated:
+        return thin
+    if not thin:
+        return hydrated
+    by_id = {str(card.get("id")): card for card in hydrated if card.get("id")}
+    by_name = {
+        str(card.get("name") or "").casefold(): card
+        for card in hydrated
+        if card.get("name")
+    }
+    merged: list[dict[str, Any]] = []
+    for card in thin:
+        extra = by_id.get(str(card.get("id") or "")) or by_name.get(
+            str(card.get("name") or "").casefold()
+        )
+        merged.append(_merge_cards(card, extra) if extra else card)
+    return merged
+
+
 async def _search_turn(
     message: str, *, cap: int, rewind: bool
 ) -> tuple[dict[str, Any], Any | None, str, Any]:
@@ -1256,9 +1817,16 @@ async def _search_turn(
     empty_message = shaped.get("empty_message") or ""
     path = _hop_path(result)
     req_ids = _req_ids(result)
-    hydrated, get_ids = await _hydrate_node_ids(rt, collect_node_ids(blobs), cap)
+    node_ids = collect_node_ids(blobs)
+    if not node_ids:
+        node_ids = [
+            str(card.get("id"))
+            for card in items
+            if str(card.get("id") or "").startswith("n_")
+        ]
+    hydrated, get_ids = await _hydrate_node_ids(rt, node_ids, cap)
     if hydrated:
-        items = hydrated
+        items = _overlay_cards(items, hydrated)[:cap]
         empty_state = None
         empty_message = ""
         if "get" not in path:
@@ -1266,6 +1834,18 @@ async def _search_turn(
         for req_id in get_ids:
             if req_id not in req_ids:
                 req_ids.append(req_id)
+    doc_keys = collect_doc_keys(blobs) if (not items or _cards_need_place(items)) else []
+    if doc_keys:
+        projected, proj_ids = await _hydrate_doc_keys(rt, doc_keys, cap)
+        if projected:
+            items = _overlay_cards(items, projected)[:cap] if items else projected
+            empty_state = None
+            empty_message = ""
+            if "project" not in path:
+                path.append("project")
+            for req_id in proj_ids:
+                if req_id not in req_ids:
+                    req_ids.append(req_id)
     if not items and (
         _force_closed(answer) or _force_closed(err_text) or _hops_force_closed(result)
     ):
@@ -1273,6 +1853,11 @@ async def _search_turn(
             status_code=503,
             detail={"error": "session_force_closed", "req_ids": req_ids},
         )
+    kinds = []
+    for card in items:
+        kind = _entity_kind(card.get("type"))
+        if kind and kind not in kinds:
+            kinds.append(kind)
     payload = {
         "ok": True,
         "items": items,
@@ -1285,6 +1870,8 @@ async def _search_turn(
         "empty_message": empty_message,
         "status": result.status.value if hasattr(result.status, "value") else str(result.status),
     }
+    if len(kinds) == 1:
+        payload["entity"] = kinds[0]
     return payload, result, chat_id, cfg
 
 
@@ -1295,7 +1882,7 @@ async def _run_search(query: str, *, limit: int, rewind: bool = False) -> dict[s
     if hit is not None:
         return hit
     payload, result, _chat_id, _cfg = await _search_turn(message, cap=cap, rewind=rewind)
-    if result is not None and not rewind:
+    if result is not None and not rewind and payload.get("empty_state") != "fts_doc_key_only":
         _store_cached(key, now, ttl, payload)
     return payload
 
@@ -1373,7 +1960,7 @@ async def api_search(
                 provider=cfg.llm.provider,
             )
         )
-        if not rewind:
+        if not rewind and payload.get("empty_state") != "fts_doc_key_only":
             _store_cached(key, now, ttl, payload)
     return payload
 
@@ -1400,8 +1987,29 @@ async def api_beer(item_id: str) -> dict[str, Any]:
     return await _read_beer(item_id)
 
 
+@app.get("/api/brewery/{item_id}/beers")
+async def api_brewery_beers(
+    item_id: str,
+    limit: int = Query(PAGE_CAP, ge=1, le=PAGE_CAP),
+    doc_key: str = Query("", max_length=180),
+    brewery_name: str = Query("", max_length=180),
+) -> dict[str, Any]:
+    """Beers brewed at this brewery. Direct find on brewery_id. No Pour."""
+    return await _beers_for_brewery(
+        item_id, limit=limit, doc_key=doc_key, brewery_name=brewery_name
+    )
+
+
+@app.get("/api/brewery/key/{doc_key}")
+async def api_brewery_key(doc_key: str) -> dict[str, Any]:
+    """Resolve a brewery source key to its ``n_`` id. No Pour."""
+    return await _brewery_id_for_key(doc_key)
+
+
 @app.get("/api/brewery/{item_id}")
 async def api_brewery(item_id: str) -> dict[str, Any]:
+    if (item_id or "").strip().startswith("n_"):
+        return await _read_brewery(item_id)
     out = await _run_search("Get the brewery with id " + item_id, limit=1)
     if not out.get("items"):
         raise HTTPException(status_code=404, detail="not found")

@@ -43,7 +43,17 @@
       border-bottom: 1px solid #2a231c;
       z-index: 2;
     }
-    .brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+    a.brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      justify-self: start;
+      color: inherit;
+      text-decoration: none;
+    }
+    a.brand:hover h1,
+    a.brand:focus-visible h1 { color: var(--gold); }
     .logo {
       width: 2.5rem; height: 2.5rem; flex: none; border-radius: 999px;
       display: grid; place-items: center;
@@ -116,11 +126,26 @@
       cursor: pointer;
       font-size: 0.92rem;
     }
-    .chip.on, .facet.on { background: var(--cream); color: #1a140f; border-color: var(--cream); }
+    .chip {
+      border-radius: 12px;
+      white-space: normal;
+      line-height: 1.3;
+    }
+    .chip.on { background: var(--cream); color: #1a140f; border-color: var(--cream); }
     .chip:hover, .facet:hover { border-color: #c9843a; }
+    .facet.on { border-color: var(--gold); }
     .facet-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .facet-count { flex: none; color: #d7b07a; font-size: 0.78rem; }
-    .facet.on .facet-count { color: #6a5338; }
+    .facet-count {
+      flex: none;
+      min-width: 1.35rem;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      background: rgba(20, 17, 14, 0.55);
+      color: #d7b07a;
+      font-size: 0.78rem;
+      text-align: center;
+    }
+    .facet.on .facet-count { background: var(--gold); color: #2a1c10; }
     .facet-note { margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
     .stage {
       position: relative;
@@ -206,6 +231,26 @@
       font-weight: 500;
       font-size: 2rem;
     }
+    .title-link {
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: none;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-decoration-color: rgba(201, 154, 92, 0.45);
+      text-underline-offset: 0.16em;
+    }
+    .title-link:hover,
+    .title-link:focus-visible {
+      color: var(--gold);
+      text-decoration-color: var(--gold);
+    }
     .meta { color: var(--muted); font-size: 0.9rem; text-align: right; }
     .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; }
     .card {
@@ -215,12 +260,34 @@
       padding: 1rem 1rem 0.95rem;
       min-height: 124px;
     }
+    .card[data-kind="brewery"] {
+      background: #f3d7a8;
+      border-color: #8a5a2a;
+      color: #2a1c10;
+    }
+    .card[data-kind="brewery"] .subline,
+    .card[data-kind="brewery"] .blurb { color: #5a3d28; }
+    .card[data-kind="brewery"] .mark { color: #6b3a16; }
+    .card[data-id][data-kind="brewery"]:hover { border-color: #5c3010; }
+    .card.is-out { display: none; }
     .card-top { display: flex; gap: 0.8rem; align-items: flex-start; }
     .mark { width: 2rem; flex: none; margin-top: 0.15rem; }
     .mark svg { width: 1.7rem; height: 2.7rem; display: block; }
+    .card[data-kind="brewery"] .mark { width: 2.4rem; }
+    .card[data-kind="brewery"] .mark svg { width: 2.3rem; height: 2rem; }
     .card-copy { min-width: 0; }
     .card h3 { margin: 0; font-size: 1.12rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
     .subline { margin: 0.22rem 0 0; color: var(--muted); font-size: 0.86rem; line-height: 1.35; }
+    .blurb {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
     .abv {
       display: inline-block;
       margin-top: 0.55rem;
@@ -231,7 +298,8 @@
       color: var(--cream);
       font-size: 0.75rem;
     }
-    .empty { color: var(--muted); padding: 2rem 0; text-align: center; }
+    .empty, .filter-empty { color: var(--muted); padding: 2rem 0; text-align: center; }
+    .filter-empty[hidden] { display: none; }
     .card[data-id] { cursor: pointer; }
     .card[data-id]:hover { border-color: #c9843a; }
     .card-open {
@@ -304,8 +372,128 @@
       text-transform: uppercase;
     }
     .sheet-brewery h3 { margin-top: 0.25rem; font-size: 1.25rem; }
+    .sheet-brewery .sheet-beers { margin-top: 0.85rem; }
     .sheet-place { margin: 0.25rem 0 0; color: var(--muted); }
     .sheet-status { margin: 0; color: var(--muted); }
+    .sheet-card:has(.is-brewery) {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #2a2218;
+      border-color: rgba(201, 154, 92, 0.45);
+    }
+    .sheet-card:has(.is-brewery) #sheet-body {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sheet-beer.is-brewery {
+      overflow: auto;
+      max-height: min(58vh, 32rem);
+      padding-bottom: 0.35rem;
+    }
+    .sheet-beer.is-brewery .mark { color: #efe6da; }
+    .sheet-beer.is-brewery .mark svg { width: 2.6rem; height: 2.25rem; }
+    .sheet-details { margin-top: 0.85rem; display: grid; gap: 0.55rem; }
+    .sheet-fact p { margin: 0.15rem 0 0; line-height: 1.4; }
+    .sheet-link { color: var(--gold); }
+    .sheet-actions {
+      flex: none;
+      margin: 0.85rem 0 0;
+      padding: 0;
+    }
+    .sheet-beers {
+      width: 100%;
+      border: none;
+      background: var(--gold);
+      color: #2a1c10;
+      font: inherit;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 0.8rem 1.2rem;
+      cursor: pointer;
+    }
+    .sheet-beers:hover { filter: brightness(1.06); }
+    .chat-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      gap: 0.4rem;
+      margin: 0 0 0.9rem;
+      background: #16130f;
+    }
+    .chat-new, .chat-history {
+      border: 1px solid #4a3e36;
+      background: transparent;
+      color: var(--cream);
+      cursor: pointer;
+      font: inherit;
+    }
+    .chat-new {
+      width: 2.2rem;
+      height: 2.2rem;
+      flex: none;
+      border-radius: 999px;
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+    .chat-history {
+      flex: 1;
+      border-radius: 999px;
+      padding: 0.4rem 0.85rem;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+    .chat-new:hover, .chat-history:hover { border-color: #c9843a; color: var(--gold); }
+    .history {
+      width: min(28rem, calc(100vw - 1.5rem));
+      max-width: calc(100vw - 1.5rem);
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--ink);
+    }
+    .history:focus { outline: none; }
+    .history::backdrop { background: rgba(12, 9, 7, 0.72); }
+    .history-card {
+      position: relative;
+      background: #241c17;
+      border: 1px solid #4a3e36;
+      border-radius: 22px;
+      padding: 1.2rem 1.15rem 1.1rem;
+      max-height: min(70vh, 32rem);
+      overflow: auto;
+    }
+    .history-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+    .history-head .sheet-close { position: static; }
+    .history-head h2 {
+      margin: 0;
+      font-family: Fraunces, Georgia, serif;
+      font-weight: 560;
+      font-size: 1.45rem;
+    }
+    .history-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.9rem; }
+    .history-row {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--cream);
+      border: 1px solid #4a3e36;
+      border-radius: 14px;
+      padding: 0.55rem 0.75rem;
+      cursor: pointer;
+      font: inherit;
+    }
+    .history-row:hover { border-color: #c9843a; }
+    .history-title { line-height: 1.3; }
+    .history-when { color: var(--muted); font-size: 0.75rem; }
+    .history-empty { margin: 0.2rem 0 0; color: var(--muted); line-height: 1.4; }
     .pager {
       display: flex;
       flex-wrap: wrap;
@@ -329,11 +517,87 @@
     .pager button:disabled { opacity: 0.38; cursor: default; }
     .pager button:not(:disabled):hover { border-color: #c9843a; }
     .pager .gap { border: none; color: var(--muted); min-width: 0; padding: 0 0.15rem; background: transparent; }
+    .pour-wait {
+      display: grid;
+      grid-template-columns: minmax(15rem, 20.5rem) minmax(0, 1fr);
+      gap: 1rem 1.35rem;
+      align-items: stretch;
+      min-height: 100%;
+      padding: 0.2rem 0.1rem 0.4rem;
+    }
+    .pour-wait[hidden] { display: none; }
+    .pour-card, .trivia-card {
+      background: rgba(22, 19, 15, 0.72);
+      border: 1px solid rgba(74, 62, 54, 0.95);
+      border-radius: 22px;
+    }
+    .pour-card {
+      padding: 0.85rem 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .pour-scene {
+      width: auto;
+      max-width: 100%;
+      height: auto;
+      max-height: min(32rem, calc(100dvh - 15.5rem));
+      display: block;
+      border-radius: 14px;
+      background: #1c1612;
+      object-fit: contain;
+    }
+    .pour-line, .trivia-fact { transition: opacity 0.22s ease; }
+    .pour-line.is-out, .trivia-fact.is-out { opacity: 0; }
+    .pour-line {
+      width: 100%;
+      margin: 0.55rem 0.35rem 0.15rem;
+      font-family: Fraunces, Georgia, serif;
+      font-size: 1.2rem;
+      line-height: 1.25;
+      color: var(--cream);
+      text-align: center;
+    }
+    .trivia-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 1.35rem 1.5rem 1.45rem;
+      min-height: 12rem;
+    }
+    .trivia-kicker {
+      margin: 0;
+      color: #d7b07a;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .trivia-fact {
+      margin: 0.55rem 0 0;
+      max-width: 38rem;
+      font-family: Fraunces, Georgia, serif;
+      font-weight: 500;
+      font-size: clamp(1.2rem, 2vw, 1.65rem);
+      line-height: 1.35;
+      color: #f7f2ea;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .composer {
       position: relative;
       z-index: 1;
       flex: none;
-      padding: 0.75rem 1.2rem 0.85rem;
+      padding: 0.5rem 1.2rem 0.5rem;
       background: linear-gradient(180deg, rgba(20, 17, 14, 0.15), rgba(20, 17, 14, 0.9) 34%, #16130f);
       border-top: 1px solid rgba(58, 48, 40, 0.75);
     }
@@ -348,9 +612,16 @@
       color: var(--ink);
       font-size: 1rem;
     }
-    input[type=search]::placeholder { color: #cbbba8; }
+    input[type=search]::placeholder {
+      color: rgba(244, 239, 230, 0.38);
+      font-style: italic;
+    }
     input[type=search]:focus { outline: 2px solid rgba(224, 164, 90, 0.45); outline-offset: 2px; }
     #go {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
       border: none;
       background: var(--gold);
       color: #2a1c10;
@@ -359,9 +630,28 @@
       padding: 0.85rem 1.3rem;
       cursor: pointer;
     }
+    #go.is-stop { background: #b42318; color: #fff7f4; }
+    #go.is-stop:hover { background: #d13428; }
+    #go.is-stop::before {
+      content: "";
+      width: 0.7rem;
+      height: 0.7rem;
+      border-radius: 2px;
+      background: currentColor;
+    }
     #go:disabled { opacity: 0.55; cursor: wait; }
-    .ready { margin: 0.55rem 0 0; color: #cbbbaa; font-size: 0.85rem; }
-    .hint { margin: 0.3rem 0 0; color: #cbbbaa; font-size: 0.78rem; }
+    .status-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 0.4rem;
+      margin: 0.22rem 0 0;
+      color: #cbbbaa;
+      font-size: 0.78rem;
+      line-height: 1.3;
+    }
+    .status-line .ready, .status-line .hint { margin: 0; font-size: inherit; color: inherit; }
+    .status-line .hint::before { content: "·"; margin-right: 0.4rem; }
     .hint a.github-hint { color: var(--gold); }
     @media (max-width: 1100px) {
       .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -371,19 +661,26 @@
       .endpoint { justify-self: start; text-align: left; }
       .shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
       .rail { max-height: 14rem; border-right: none; border-bottom: 1px solid #2a231c; }
+      .shell:has(.pour-wait:not([hidden])) .rail { max-height: 8.25rem; }
       .stage-scroll { padding: 1rem 0.9rem 0.8rem; }
       .search-row { flex-direction: column; align-items: stretch; }
       input[type=search], #go { width: 100%; }
       .cards { grid-template-columns: 1fr; }
       .section-head { flex-direction: column; align-items: flex-start; }
       .meta { text-align: left; }
-      .composer { padding: 0.7rem 0.9rem 0.8rem; }
+      .composer { padding: 0.5rem 0.9rem 0.5rem; }
+      .pour-wait { grid-template-columns: 1fr; gap: 0.65rem; align-items: start; }
+      .pour-card { padding: 0.45rem 0.55rem 0.6rem; }
+      .pour-scene { max-height: 12.5rem; }
+      .pour-line { font-size: 1.05rem; margin-top: 0.35rem; }
+      .trivia-card { min-height: 0; padding: 0.85rem 0.95rem 0.95rem; }
+      .trivia-fact { font-size: 1.05rem; }
     }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <a class="brand" href="/" aria-label="Home">
       <div class="logo" aria-hidden="true">
         <svg viewBox="0 0 32 32">
           <circle cx="16" cy="16" r="16" fill="#e7c48a"/>
@@ -395,7 +692,7 @@
         <h1>The Sample Tap</h1>
         <p class="brand-sub">BEER-SAMPLE VIA ZEUS DIRECT</p>
       </div>
-    </div>
+    </a>
     <a class="github-badge" href="https://github.com/Koten-ai-org/demo_beer_sample" target="_blank" rel="noopener noreferrer">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
       GitHub
@@ -407,15 +704,33 @@
   </header>
   <div class="shell">
     <aside class="rail" aria-label="Searches">
-      <p class="rail-label" id="fast-label">Fast searches</p>
+      <div class="chat-bar">
+        <button type="button" class="chat-new" id="new-chat" aria-label="New chat">+</button>
+        <button type="button" class="chat-history" id="history-open">History</button>
+      </div>
+      <p class="rail-label" id="fast-label">Common questions</p>
       <div class="chips" id="chips" role="group" aria-labelledby="fast-label"></div>
-      <p class="rail-label later" id="facet-label">Facet results</p>
+      <p class="rail-label later" id="facet-label">Filter Results</p>
       <div class="facets" id="facets" role="group" aria-labelledby="facet-label">
         <p class="facet-note">Styles show up with the cards.</p>
       </div>
     </aside>
     <section class="stage">
       <div class="stage-scroll" id="stage-scroll">
+        <div class="pour-wait" id="pour-wait">
+          <p class="sr-only" role="status">Pouring your results now</p>
+          <div class="pour-card" aria-hidden="true">
+            <video class="pour-scene" id="pour-video" poster="/static/pour-poster.jpg?v=20261210" width="832" height="1248" muted playsinline preload="auto" disablepictureinpicture>
+              <source src="/static/pour.mp4?v=20261210" type="video/mp4">
+            </video>
+            <p class="pour-line" id="pour-line">Pouring your results now</p>
+          </div>
+          <aside class="trivia-card" aria-label="Beer trivia">
+            <p class="trivia-kicker">Did you know</p>
+            <p class="trivia-fact" id="trivia-fact">The oldest beer anyone has argued for was brewed about 13,000 years ago in Raqefet Cave, near what is now Haifa. Stone mortars there still hold traces of malted wheat and barley. It would have tasted closer to a warm gruel than to a pint.</p>
+          </aside>
+        </div>
+        <div id="stage-body" hidden>
         <p class="kicker" id="kicker">COUCHBASE BEER-SAMPLE · ZEUS _DEFAULT · ANALYTICS</p>
         <h2 class="display">What's on tap.</h2>
         <p class="deck">Live beer-sample through Zeus Direct: one <span class="em">pipeline</span> per pour (<span class="em">find</span>, then <span class="em">get</span>).</p>
@@ -426,18 +741,33 @@
           <div class="meta" id="meta"></div>
         </div>
         <div class="cards" id="cards"></div>
+        <p class="filter-empty" id="filter-empty" hidden>No beers on this page match that filter.</p>
         <nav class="pager" id="pager" hidden aria-label="Pages"></nav>
+        </div>
       </div>
       <form class="composer" id="pour-form">
         <div class="search-row">
-          <input id="q" type="search" placeholder="IPA, Portland, Duvel, chocolate stout..." autocomplete="off" aria-label="Beer search" />
+          <input id="q" type="search" placeholder="(e.g. What beers are made from fruit?)" autocomplete="off" aria-label="Beer search" />
           <button id="go" type="submit" disabled>Pour</button>
         </div>
-        <p class="ready" id="ready">Zeus · ready</p>
-        <p class="hint">Enter to pour · <a class="github-hint" href="https://github.com/Koten-ai-org/demo_beer_sample" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://github.com/Koten-ai-org/demo_beer_sample/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">BSD-3-Clause</a></p>
+        <p class="status-line">
+          <span class="ready" id="ready">Zeus · ready</span>
+          <span class="hint">Enter to pour · <a class="github-hint" href="https://github.com/Koten-ai-org/demo_beer_sample" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://github.com/Koten-ai-org/demo_beer_sample/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">BSD-3-Clause</a></span>
+        </p>
       </form>
     </section>
   </div>
+  <dialog id="history" class="history" aria-label="Past chats">
+    <div class="history-card">
+      <div class="history-head">
+        <h2>History</h2>
+        <form method="dialog">
+          <button type="submit" class="sheet-close">Close</button>
+        </form>
+      </div>
+      <div id="history-list"></div>
+    </div>
+  </dialog>
   <dialog id="sheet" class="sheet" aria-label="Beer">
     <div class="sheet-card">
       <form method="dialog">
@@ -447,7 +777,15 @@
     </div>
   </dialog>
   <script>
-    const CHIPS = ["All", "IPA", "Porter", "Stout", "Pale Ale", "Lager", "Pilsner", "Wheat", "Belgian", "Amber", "Brown Ale", "Hefeweizen", "Barleywine"];
+    const CHIPS = [
+      "What beers have raspberry?",
+      "What beers are made from fruit?",
+      "What beers are porters?",
+      "What beers are lagers?",
+      "What wheat beers are there?",
+      "What beers taste like chocolate?",
+      "What is Duvel?"
+    ];
     const chipsEl = document.getElementById("chips");
     const cardsEl = document.getElementById("cards");
     const metaEl = document.getElementById("meta");
@@ -457,30 +795,232 @@
     const threadEl = document.getElementById("thread");
     const answerEl = document.getElementById("answer");
     const facetsEl = document.getElementById("facets");
+    const pourWaitEl = document.getElementById("pour-wait");
+    const stageBodyEl = document.getElementById("stage-body");
+    const pourLineEl = document.getElementById("pour-line");
+    const triviaEl = document.getElementById("trivia-fact");
+    const PUNS = [
+      "Pouring your results now",
+      "Finding a pint or two for you",
+      "Letting this one settle",
+      "Pulling a round from the catalog",
+      "Mind the head. Almost there."
+    ];
+    const TRIVIA = [
+      "The oldest beer anyone has argued for was brewed about 13,000 years ago in Raqefet Cave, near what is now Haifa. Stone mortars there still hold traces of malted wheat and barley. It would have tasted closer to a warm gruel than to a pint.",
+      "IPA gets its extra bite from the hops, not from sitting in a ship's hold until it turned bitter. By the 1760s, brewers were told to hop beer harder when it was sailing somewhere hot, so it would still taste like beer months later. A Liverpool ad in 1835 is the first time the words East India Pale Ale show up in print.",
+      "In 1516 a Bavarian law, the Reinheitsgebot, said beer was water, barley, and hops. Yeast was left off the list. Brewers had been pitching it for centuries. Louis Pasteur's studies of beer in the 1860s and 1870s showed that the foam was a living microbe.",
+      "Porter took its name in 18th-century London from the street porters who drank it. The old London story says a Shoreditch brewer, around 1722, started brewing that blended pint as one beer, so a porter could order a single glass instead of a mix.",
+      "On the last day of 1759, Arthur Guinness signed the lease on a brewery at St. James's Gate in Dublin. The term was 9,000 years. The rent was £45 a year.",
+      "The first pale lager people called a pilsner was brewed in Plzeň in 1842. Josef Groll, a Bavarian, used the town's soft water, local Saaz hops, and a yeast that ferments in the cold. That gold beer is what the style is still named for.",
+      "The 2013 comedy The World's End sends Simon Pegg and Nick Frost on a twelve-pub crawl called the Golden Mile. The last stop, and the name of the movie, is a pub called The World's End. Edgar Wright directed it.",
+      "Lager takes its name from the German lagern, to store. The yeast, Saccharomyces pastorianus, is a hybrid that keeps working in the cold, which is why a lager ferments cooler than an ale and then rests.",
+      "In medieval England, ale was the unhopped drink. Beer was the hopped one, and it arrived with brewers from the Low Countries in the 1400s. The two words took centuries to trade places.",
+      "Brewing in medieval England was often women's work. An alewife sold the latest batch from her house and hung a broom, an ale stake, so the street knew it was ready.",
+      "Burton upon Trent became famous for pale ale because the well water is high in sulfate. That salt pulls a drier bitterness from the hops. Brewers in other towns later added the same salts and called it Burtonization.",
+      "A Bavarian hefeweizen gets its clove and banana from the yeast, not from fruit or spice in the kettle. Those aromas show up while the wheat beer ferments.",
+      "Lambic is the wheat beer of the countryside around Brussels. The wort cools overnight in a shallow open vat, a coolship, and ferments from yeast and bacteria in the air rather than from a culture the brewer pitched.",
+      "Saison was the farmhouse ale of Wallonia, in southern Belgium. Farms brewed it in the cooler months, light enough to drink through a summer's work. Brasserie Dupont's saison is the one other brewers still measure theirs against.",
+      "Oktoberfest began on 12 October 1810, as the wedding celebration of Crown Prince Ludwig of Bavaria and Princess Therese. The field it still stands on, the Theresienwiese, is named for her. These days the fair runs mostly in September and ends on the first Sunday in October.",
+      "National Prohibition in the United States began on 17 January 1920. The 21st Amendment repealed it, and the repeal was ratified on 5 December 1933. A lot of breweries did not reopen.",
+      "A pint is not the same glass on both sides of the Atlantic. A US pint is 16 US fluid ounces, about 473 milliliters. An imperial pint, the one in a British pub, is 20 imperial fluid ounces, about 568 milliliters.",
+      "The Campaign for Real Ale was founded in 1971 by four drinkers who wanted cask beer kept alive. The first name was the Campaign for the Revitalisation of Ale. The shorter name came after that.",
+      "The first beer sold to the public in cans in the United States left the Gottfried Krueger brewery in Newark for Richmond, Virginia, on 24 January 1935. The cans held Krueger's Finest Beer and Krueger's Cream Ale.",
+      "Draught Guinness has been poured on nitrogen since 1959. A can that could throw a creamy head at home went on sale in Britain in March 1989, with a plastic disc in the bottom. The floating widget that rattles in the can arrived in 1997."
+    ];
+    let punIndex = 0;
+    let triviaIndex = 0;
+    let triviaDeck = [];
+    let punTimer = 0;
+    let triviaTimer = 0;
+    const fadeTimers = new WeakMap();
+
+    function fadeText(el, text) {
+      if (!el) return;
+      el.classList.add("is-out");
+      const pending = fadeTimers.get(el);
+      if (pending) window.clearTimeout(pending);
+      fadeTimers.set(el, window.setTimeout(() => {
+        el.textContent = text;
+        el.classList.remove("is-out");
+      }, 200));
+    }
+
+    function shuffleTrivia() {
+      triviaDeck = TRIVIA.slice();
+      for (let i = triviaDeck.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const swap = triviaDeck[i];
+        triviaDeck[i] = triviaDeck[j];
+        triviaDeck[j] = swap;
+      }
+      triviaIndex = 0;
+      if (triviaEl && triviaDeck.length) triviaEl.textContent = triviaDeck[0];
+    }
+
+    function showWait() {
+      pourWaitEl.hidden = false;
+      stageBodyEl.hidden = true;
+      pourLineEl.classList.remove("is-out");
+      triviaEl.classList.remove("is-out");
+      const video = document.getElementById("pour-video");
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (video) {
+        if (reduce) {
+          video.pause();
+        } else {
+          try { video.currentTime = 0; } catch (err) { /* metadata may still be loading */ }
+          const play = video.play();
+          if (play && typeof play.catch === "function") {
+            play.catch(() => {
+              video.addEventListener("canplay", () => {
+                if (!pourWaitEl.hidden) video.play().catch(() => {});
+              }, { once: true });
+            });
+          }
+        }
+      }
+      if (reduce) {
+        if (!triviaDeck.length) shuffleTrivia();
+        return;
+      }
+      if (punTimer) return;
+      shuffleTrivia();
+      punTimer = window.setInterval(() => {
+        punIndex = (punIndex + 1) % PUNS.length;
+        fadeText(pourLineEl, PUNS[punIndex]);
+      }, 4200);
+      triviaTimer = window.setInterval(() => {
+        triviaIndex = (triviaIndex + 1) % triviaDeck.length;
+        fadeText(triviaEl, triviaDeck[triviaIndex]);
+      }, 6800);
+    }
+
+    function hideWait() {
+      pourWaitEl.hidden = true;
+      stageBodyEl.hidden = false;
+      const video = document.getElementById("pour-video");
+      if (video) video.pause();
+      window.clearInterval(punTimer);
+      window.clearInterval(triviaTimer);
+      punTimer = 0;
+      triviaTimer = 0;
+    }
     const pageParams = new URLSearchParams(location.search);
     const PAGE_SIZE = 24;
     let pageIndex = 1;
     let pagingOn = false;
     let requestToken = 0;
+    let inflight = null;
+    let stopClick = false;
     let pourEnabled = false;
     let pourReason = "Pour is off until an LLM key is in .env.";
+    let activeFacet = "";
+    let listMeta = "";
+    let navSilent = false;
+    let keepNav = false;
+    const breweryNav = {};
+    const beerNav = {};
+
+    function parseHash() {
+      const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+      const parts = raw.split("/").filter(Boolean);
+      const id = parts[1] || "";
+      if ((parts[0] === "brewery" || parts[0] === "beer") && /^n_[A-Za-z0-9_]+$/.test(id)) {
+        if (parts[0] === "brewery" && parts[2] === "beers") return { view: "beers", id: id, kind: "brewery" };
+        if (parts[0] === "brewery" && parts[2] === "tile") return { view: "tile", id: id, kind: "brewery" };
+        return { view: "sheet", id: id, kind: parts[0] === "brewery" ? "brewery" : "beer" };
+      }
+      return { view: "list", id: "", kind: "" };
+    }
+
+    function pushNav(hash) {
+      const next = hash ? "#" + hash : "";
+      if ((location.hash || "") === next) return;
+      const url = new URL(location.href);
+      url.hash = hash || "";
+      history.pushState({ tap: hash || "" }, "", url.pathname + url.search + url.hash);
+    }
+
+    function silenceSheet() {
+      const sheet = document.getElementById("sheet");
+      if (!sheet || !sheet.open) return;
+      navSilent = true;
+      sheet.close();
+      navSilent = false;
+    }
+
+    function clearNavHash() {
+      silenceSheet();
+      if (!location.hash) return;
+      const url = new URL(location.href);
+      url.hash = "";
+      history.replaceState(null, "", url.pathname + url.search);
+    }
+
+    function onBeersList() {
+      return !!(lastData && typeof lastData.title === "string" && lastData.title.indexOf("Beers from ") === 0);
+    }
+
+    function onBreweryTile() {
+      return !!(lastData && lastData.view === "tile");
+    }
+
+    function dropInflight() {
+      requestToken += 1;
+      cancelRequest();
+      hideWait();
+      setAskButton("ask");
+    }
+
+    function applyNav() {
+      const parsed = parseHash();
+      if (parsed.view === "beers") {
+        silenceSheet();
+        const saved = breweryNav[parsed.id] || {};
+        const title = saved.name ? "Beers from " + saved.name : "";
+        if (!(title && lastData && lastData.title === title)) {
+          showBreweryBeers(parsed.id, saved.docKey || "", saved.name || "", true);
+        }
+        return;
+      }
+      if (parsed.view === "tile") {
+        silenceSheet();
+        const saved = breweryNav[parsed.id] || {};
+        if (!(lastData && lastData.view === "tile" && lastData.brewery && lastData.brewery.id === parsed.id)) {
+          showBreweryTile(parsed.id, saved.docKey || "", saved.name || "", true);
+        }
+        return;
+      }
+      dropInflight();
+      if (parsed.view === "sheet") {
+        const saved = breweryNav[parsed.id];
+        if (parsed.kind === "brewery" && saved && saved.prior && onBeersList()) paint(saved.prior);
+        if (parsed.kind === "beer") {
+          const beerSaved = beerNav[parsed.id];
+          if (beerSaved && beerSaved.prior && lastData !== beerSaved.prior) paint(beerSaved.prior);
+        }
+        openSheet(parsed.id, parsed.kind, true);
+        return;
+      }
+      silenceSheet();
+    }
+    let lastData = null;
+    let lastCards = [];
+    const filterEmptyEl = document.getElementById("filter-empty");
+    const historyEl = document.getElementById("history");
+    const historyListEl = document.getElementById("history-list");
+    const HISTORY_KEY = "sample-tap-chats";
 
     CHIPS.forEach((label) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "chip" + (label === "All" ? " on" : "");
+      b.className = "chip";
       b.textContent = label;
       b.addEventListener("click", () => {
         setChip(label);
-        if (label === "All") {
-          qEl.value = "";
-          pageIndex = 1;
-          rememberPage();
-          loadList();
-        } else {
-          qEl.value = label;
-          search(label);
-        }
+        qEl.value = label;
+        search(label);
       });
       chipsEl.appendChild(b);
     });
@@ -501,6 +1041,15 @@
       bubble.textContent = query;
       threadEl.appendChild(bubble);
       bubble.scrollIntoView({ block: "nearest" });
+      return bubble;
+    }
+
+    function setAskButton(mode) {
+      const stop = mode === "stop";
+      goEl.classList.toggle("is-stop", stop);
+      goEl.textContent = stop ? "Stop" : "Pour";
+      goEl.setAttribute("aria-label", stop ? "Stop" : "Pour");
+      goEl.disabled = stop ? false : !pourEnabled;
     }
 
     const MARKS = {
@@ -538,7 +1087,12 @@
       return fills[MARKS[kind] ? kind : "pint"] || fills.pint;
     }
 
+    function brewerySvg() {
+      return '<svg viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="M8 9.5Q18 5.2 28 9.5Q33.2 16 28 22.5Q18 26.8 8 22.5Q2.8 16 8 9.5Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13 8.1v15.8M18 7.4v17.2M23 8.1v15.8" stroke="#c9843c" stroke-width="1.6" stroke-linecap="round"/><path d="M28.2 16H33M30.4 16v3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    }
+
     function markSvg(card) {
+      if (cardType(card) === "brewery") return brewerySvg();
       const fill = glassFill(card);
       return `<svg viewBox="0 0 28 46" aria-hidden="true"><path d="M6 2.5h16v27.5c0 5.2-3.6 9.2-8 9.2s-8-4-8-9.2V2.5z" fill="none" stroke="#efe6da" stroke-width="1.6"/><path d="M7.5 14h13V30.2c0 3.8-2.9 6.6-6.5 6.6s-6.5-2.8-6.5-6.6V14z" fill="${fill}"/><path d="M7.3 5.2h13.4v7.2H7.3z" fill="#f6f1e8"/></svg>`;
     }
@@ -550,8 +1104,44 @@
       return `<span class="abv">${n.toFixed(1)}% ABV</span>`;
     }
 
+    function cardType(card) {
+      const raw = String((card && (card.type || card.entity_type || card.entity)) || "").trim().toLowerCase();
+      if (raw === "brewery" || raw === "breweries") return "brewery";
+      if (raw === "beer" || raw === "beers") return "beer";
+      return "";
+    }
+
+    function resultKind(data, cards) {
+      const entity = String((data && data.entity) || "").trim().toLowerCase();
+      if (entity === "brewery" || entity === "breweries") return "brewery";
+      if (entity === "beer" || entity === "beers") return "beer";
+      let breweries = 0;
+      let beers = 0;
+      (cards || []).forEach((card) => {
+        const kind = cardType(card);
+        if (kind === "brewery") breweries += 1;
+        else if (kind === "beer" || card.style || card.category || card.abv || card.ibu) beers += 1;
+      });
+      if (breweries && beers) return "mixed";
+      if (breweries) return "brewery";
+      if (beers) return "beer";
+      const asked = String((qEl && qEl.value) || "").toLowerCase();
+      const wantsBrewery = /\bbreweries\b|\bbrewery\b/.test(asked);
+      const wantsBeer = /\bbeers?\b/.test(asked);
+      if (wantsBrewery && wantsBeer) return "mixed";
+      if (wantsBrewery) return "brewery";
+      return "beer";
+    }
+
+    function sectionCopy(kind) {
+      if (kind === "brewery") return { title: "Breweries", empty: "No breweries matched." };
+      if (kind === "mixed") return { title: "Beers and breweries", empty: "Nothing matched." };
+      return { title: "Beers", empty: "No beers matched." };
+    }
+
     function subline(card, searching) {
       const place = [card.city, card.state, card.country].filter(Boolean).join(", ");
+      if (cardType(card) === "brewery") return place;
       if (searching) {
         const bits = [];
         if (card.style) bits.push(card.style);
@@ -637,21 +1227,28 @@
       pager.innerHTML = parts.join("");
     }
 
+    function cardStyle(card) {
+      return String((card && (card.style || card.category)) || "").trim();
+    }
+
     function renderFacets(cards) {
       const counts = new Map();
       cards.forEach((card) => {
-        const label = String((card && (card.style || card.category)) || "").trim();
+        const label = cardStyle(card);
         if (!label) return;
         counts.set(label, (counts.get(label) || 0) + 1);
       });
       const rows = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       if (!rows.length) {
-        facetsEl.innerHTML = '<p class="facet-note">Styles show up with the cards.</p>';
+        const note = cards.some((card) => cardType(card) === "brewery")
+          ? "Places show up on the cards."
+          : "Styles show up with the cards.";
+        facetsEl.innerHTML = '<p class="facet-note">' + note + "</p>";
         return;
       }
       facetsEl.innerHTML = rows.map(([label, count]) => {
         const safe = escapeHtml(label);
-        return '<button type="button" class="facet" data-facet="' + safe + '" aria-label="' + safe + ", " + count + '"><span class="facet-name">' + safe + '</span><span class="facet-count">' + count + "</span></button>";
+        return '<button type="button" class="facet" data-facet="' + safe + '" aria-pressed="false" aria-label="' + safe + ", " + count + '"><span class="facet-name">' + safe + '</span><span class="facet-count">' + count + "</span></button>";
       }).join("");
     }
 
@@ -659,8 +1256,31 @@
       const want = String(label || "").trim().toLowerCase();
       facetsEl.querySelectorAll("button").forEach((button) => {
         const name = String(button.dataset.facet || "").trim().toLowerCase();
-        button.classList.toggle("on", want !== "" && name === want);
+        const on = want !== "" && name === want;
+        button.classList.toggle("on", on);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
       });
+    }
+
+    function applyFacet(label) {
+      const want = String(label || "").trim();
+      activeFacet = activeFacet.toLowerCase() === want.toLowerCase() ? "" : want;
+      const cards = [...cardsEl.querySelectorAll("article.card")];
+      let shown = 0;
+      cards.forEach((card) => {
+        const keep = !activeFacet || (card.dataset.style || "").toLowerCase() === activeFacet.toLowerCase();
+        card.classList.toggle("is-out", !keep);
+        if (keep) shown += 1;
+      });
+      markFacet(activeFacet);
+      if (filterEmptyEl) filterEmptyEl.hidden = !activeFacet || shown > 0;
+      if (activeFacet) {
+        metaEl.textContent = shown + " of " + cards.length + " · " + activeFacet;
+        document.getElementById("pager").hidden = true;
+      } else {
+        metaEl.textContent = listMeta;
+        renderPager(lastData);
+      }
     }
 
     function paint(data) {
@@ -678,6 +1298,7 @@
         loadList(true);
         return;
       }
+      hideWait();
       const searching = !(data && data.paged);
       const cards = data.items || data.cards || [];
       const named = cards.filter((c) => c && String(c.name || "").trim());
@@ -694,13 +1315,22 @@
         answerEl.textContent = "";
       }
       metaEl.textContent = rangeLabel(data, named.length) + (path ? " · " + path : "");
+      listMeta = metaEl.textContent;
+      lastData = data;
+      activeFacet = "";
+      if (filterEmptyEl) filterEmptyEl.hidden = true;
       renderPager(data);
       renderFacets(named);
-      markFacet(searching ? qEl.value : "");
+      markFacet("");
+      const kind = resultKind(data, named);
+      const copy = sectionCopy(kind);
+      const customTitle = data && typeof data.title === "string" ? data.title.trim() : "";
+      paintSectionTitle(customTitle || copy.title);
+      lastCards = named;
       if (!named.length) {
         const empty = data && data.empty_message
           ? String(data.empty_message)
-          : "No beers matched.";
+          : copy.empty;
         if (data && data.empty_message) metaEl.textContent = empty;
         cardsEl.innerHTML = '<div class="empty">' + escapeHtml(empty) + "</div>";
         return;
@@ -708,23 +1338,41 @@
       cardsEl.innerHTML = named.map((c) => {
         const line = subline(c, searching);
         const badge = abvBadge(c.abv);
-        const inner = `<div class="card-top"><div class="mark">${markSvg(c)}</div><div class="card-copy"><h3>${escapeHtml(String(c.name))}</h3>${line ? `<p class="subline">${escapeHtml(String(line))}</p>` : ""}${badge}</div></div>`;
+        const blurb = cardType(c) === "brewery" && c.description
+          ? `<p class="blurb">${escapeHtml(String(c.description))}</p>`
+          : "";
+        const inner = `<div class="card-top"><div class="mark">${markSvg(c)}</div><div class="card-copy"><h3>${escapeHtml(String(c.name))}</h3>${line ? `<p class="subline">${escapeHtml(String(line))}</p>` : ""}${blurb}${badge}</div></div>`;
         const id = String(c.id || "");
-        if (!id.startsWith("n_")) return `<article class="card">${inner}</article>`;
+        const styleAttr = escapeHtml(cardStyle(c));
+        const kindAttr = escapeHtml(cardType(c));
+        if (!id.startsWith("n_")) return `<article class="card" data-style="${styleAttr}" data-kind="${kindAttr}">${inner}</article>`;
         const safeId = escapeHtml(id);
         const label = escapeHtml("Open " + String(c.name));
-        return `<article class="card" data-id="${safeId}"><button type="button" class="card-open" data-id="${safeId}" aria-label="${label}">${inner}</button></article>`;
+        return `<article class="card" data-style="${styleAttr}" data-kind="${kindAttr}" data-id="${safeId}"><button type="button" class="card-open" data-id="${safeId}" aria-label="${label}">${inner}</button></article>`;
       }).join("");
     }
 
+    function cancelRequest() {
+      if (inflight) inflight.abort();
+    }
+
     async function run(url, scroll) {
+      if (inflight) inflight.abort();
+      const controller = new AbortController();
+      inflight = controller;
       const token = ++requestToken;
-      goEl.disabled = true;
+      const asked = url.indexOf("/api/search") !== -1;
+      const heldMeta = metaEl.textContent;
+      if (asked) setAskButton("stop");
+      else goEl.disabled = true;
       document.querySelectorAll("#pager button").forEach((button) => { button.disabled = true; });
-      metaEl.textContent = "Pouring…";
-      cardsEl.innerHTML = "";
+      if (!asked) {
+        metaEl.textContent = "Pouring…";
+        cardsEl.innerHTML = "";
+      }
+      showWait();
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: controller.signal });
         const data = await res.json();
         if (token !== requestToken) return null;
         if (!res.ok) throw new Error((data && data.detail && JSON.stringify(data.detail)) || res.statusText);
@@ -733,11 +1381,21 @@
         return data;
       } catch (err) {
         if (token !== requestToken) return null;
+        const aborted = !!(err && err.name === "AbortError");
+        hideWait();
+        if (aborted) {
+          metaEl.textContent = heldMeta;
+          if (lastData) renderPager(lastData);
+          setChip("");
+          return null;
+        }
+        cardsEl.innerHTML = "";
         metaEl.textContent = "Error: " + (err && err.message ? err.message : err);
         renderPager(null);
         return null;
       } finally {
-        if (token === requestToken) goEl.disabled = !pourEnabled;
+        if (inflight === controller) inflight = null;
+        if (token === requestToken) setAskButton("ask");
       }
     }
 
@@ -749,7 +1407,31 @@
       history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
 
+    function showBreweryBeers(id, docKey, breweryName, fromNav) {
+      const saved = breweryNav[id] || {};
+      if (!fromNav) {
+        breweryNav[id] = {
+          docKey: docKey || saved.docKey || "",
+          name: breweryName || saved.name || "",
+          prior: (onBeersList() || onBreweryTile()) ? (saved.prior || null) : (lastData || saved.prior || null),
+          card: saved.card || null
+        };
+        pushNav("brewery/" + encodeURIComponent(id) + "/beers");
+      } else if (!breweryNav[id]) {
+        breweryNav[id] = { docKey: docKey || "", name: breweryName || "", prior: null, card: null };
+      }
+      const picked = breweryNav[id] || {};
+      sheetToken += 1;
+      silenceSheet();
+      const params = new URLSearchParams();
+      if (picked.docKey) params.set("doc_key", picked.docKey);
+      if (picked.name) params.set("brewery_name", picked.name);
+      const qs = params.toString();
+      return run("/api/brewery/" + encodeURIComponent(id) + "/beers" + (qs ? "?" + qs : ""), true);
+    }
+
     function loadList(scroll) {
+      if (!keepNav) clearNavHash();
       clearThread();
       const params = new URLSearchParams();
       params.set("limit", String(PAGE_SIZE));
@@ -772,6 +1454,7 @@
       }
       const query = (q ?? qEl.value ?? "").trim();
       qEl.value = query;
+      if (!keepNav) clearNavHash();
       pageIndex = 1;
       rememberPage();
       if (!query) return loadList();
@@ -782,8 +1465,10 @@
       if (debug) params.set("debug", debug);
       const match = CHIPS.find((label) => label.toLowerCase() === query.toLowerCase());
       setChip(match || "");
-      pushYou(query);
+      const bubble = pushYou(query);
       const data = await run("/api/search?" + params.toString());
+      if (!data && bubble && bubble.isConnected) bubble.remove();
+      if (data) rememberChat(query, data);
       if (data && typeof window.appendTraceCard === "function") {
         window.appendTraceCard(query, data);
         window.openDebugPanel?.();
@@ -797,57 +1482,368 @@
       })[ch]);
     }
 
-    function measure(value, label) {
+    function measureText(value, label) {
       if (value == null || value === "" || Number(value) === 0) return "";
       const n = Number(value);
       if (!Number.isFinite(n)) return "";
       const shown = Number.isInteger(n) ? String(n) : n.toFixed(1);
-      return '<span class="abv">' + shown + " " + label + "</span>";
+      return shown + " " + label;
+    }
+
+    function measure(value, label) {
+      const text = measureText(value, label);
+      return text ? '<span class="abv">' + text + "</span>" : "";
+    }
+
+    function beerSpec(beer) {
+      const rows = [];
+      const add = (label, value) => {
+        const text = String(value || "").trim();
+        if (!text) return;
+        rows.push('<div class="sheet-fact"><p class="sheet-kicker">' + escapeHtml(label) + "</p><p>" + escapeHtml(text) + "</p></div>");
+      };
+      add("Style", beer.style);
+      const category = String(beer.category || "").trim();
+      if (category && category.toLowerCase() !== String(beer.style || "").trim().toLowerCase()) add("Category", category);
+      const abv = Number(beer.abv);
+      if (beer.abv != null && beer.abv !== "" && Number.isFinite(abv) && abv !== 0) add("Alcohol", abv.toFixed(1) + "% ABV");
+      add("Bitterness", measureText(beer.ibu, "IBU"));
+      add("Color", measureText(beer.srm, "SRM"));
+      return rows.length ? '<div class="sheet-details">' + rows.join("") + "</div>" : "";
+    }
+
+    function factLabel(key) {
+      const known = {
+        phone: "Phone",
+        website: "Website",
+        code: "Postal code",
+        address: "Address",
+        street: "Street",
+        postal_code: "Postal code",
+        zip: "Postal code"
+      };
+      if (known[key]) return known[key];
+      return String(key || "").replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+    }
+
+    function factValue(key, value) {
+      const text = String(value || "").trim();
+      if (!text) return "";
+      if (key === "website") {
+        const href = /^https?:\/\//i.test(text) ? text : "https://" + text;
+        return '<a class="sheet-link" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(text) + "</a>";
+      }
+      if (key === "phone") {
+        const href = "tel:" + text.replace(/[^\d+]/g, "");
+        return '<a class="sheet-link" href="' + escapeHtml(href) + '">' + escapeHtml(text) + "</a>";
+      }
+      return escapeHtml(text);
+    }
+
+    function breweryDetails(beer) {
+      const extra = beer && beer.facts && typeof beer.facts === "object" ? beer.facts : {};
+      const order = ["address", "street", "phone", "website", "code", "postal_code", "zip"];
+      const skip = { city: 1, state: 1, country: 1, name: 1, description: 1, type: 1, id: 1, doc_key: 1 };
+      const seen = {};
+      const keys = order.concat(Object.keys(extra));
+      const rows = [];
+      keys.forEach((key) => {
+        if (seen[key] || skip[key]) return;
+        seen[key] = 1;
+        const raw = beer[key] != null && beer[key] !== "" ? beer[key] : extra[key];
+        const shown = factValue(key, raw);
+        if (!shown) return;
+        rows.push('<div class="sheet-fact"><p class="sheet-kicker">' + escapeHtml(factLabel(key)) + "</p><p>" + shown + "</p></div>");
+      });
+      return rows.length ? '<div class="sheet-details">' + rows.join("") + "</div>" : "";
+    }
+
+    function mergeItem(base, extra) {
+      const out = Object.assign({}, base || {});
+      Object.keys(extra || {}).forEach((key) => {
+        const val = extra[key];
+        if (val == null || val === "") return;
+        if (key === "facts" && val && typeof val === "object") {
+          out.facts = Object.assign({}, out.facts || {}, val);
+          return;
+        }
+        out[key] = val;
+      });
+      return out;
     }
 
     function sheetHtml(data) {
       const beer = (data && (data.beer || data.item)) || {};
       const brewery = (data && data.brewery) || {};
+      if (cardType(beer) === "brewery") {
+        const name = escapeHtml(String(beer.name || "Brewery"));
+        const place = [beer.city, beer.state, beer.country].filter(Boolean).join(", ");
+        const placeLine = place ? '<p class="sheet-place">' + escapeHtml(place) + "</p>" : "";
+        const description = beer.description
+          ? '<p class="sheet-copy">' + escapeHtml(String(beer.description)) + "</p>"
+          : "";
+        const breweryId = String(beer.id || "");
+        const action = breweryId.startsWith("n_")
+          ? '<div class="sheet-actions"><button type="button" class="sheet-beers" data-brewery-beers="' + escapeHtml(breweryId) + '" data-brewery-key="' + escapeHtml(String(beer.doc_key || "")) + '" data-brewery-name="' + escapeHtml(String(beer.name || "")) + '">See all beers</button></div>'
+          : "";
+        return '<div class="sheet-beer is-brewery"><div class="mark">' + markSvg(beer) + "</div><div><p class=\"sheet-kicker\">Brewery</p><h3>" + name + "</h3>"
+          + placeLine + description + breweryDetails(beer) + "</div></div>" + action;
+      }
       const name = escapeHtml(String(beer.name || "Beer"));
-      const style = beer.style ? '<p class="subline">' + escapeHtml(String(beer.style)) + "</p>" : "";
-      const facts = [abvBadge(beer.abv), measure(beer.ibu, "IBU"), measure(beer.srm, "SRM")].filter(Boolean).join("");
-      const factsRow = facts ? '<p class="sheet-facts">' + facts + "</p>" : "";
+      const specs = beerSpec(beer);
       const description = beer.description
         ? '<p class="sheet-copy">' + escapeHtml(String(beer.description)) + "</p>"
         : "";
       const breweryName = String(brewery.name || beer.brewery || "").trim();
       const place = [brewery.city || beer.city, brewery.state || beer.state, brewery.country || beer.country].filter(Boolean).join(", ");
+      const link = linkedBrewery(brewery, beer);
       let breweryBlock = "";
-      if (breweryName || place) {
+      if (breweryName || place || link.id || link.docKey) {
+        const heading = breweryName
+          ? "<h3>" + breweryTitleButton(breweryName, link) + "</h3>"
+          : "";
+        const action = (link.id || link.docKey)
+          ? '<button type="button" class="sheet-beers" data-brewery-tile="' + escapeHtml(link.id) + '" data-brewery-key="' + escapeHtml(link.docKey) + '" data-brewery-name="' + escapeHtml(link.name || breweryName) + '">See brewery</button>'
+          : "";
         breweryBlock = '<section class="sheet-brewery"><p class="sheet-kicker">Brewery</p>'
-          + (breweryName ? "<h3>" + escapeHtml(breweryName) + "</h3>" : "")
+          + heading
           + (place ? '<p class="sheet-place">' + escapeHtml(place) + "</p>" : "")
+          + action
           + "</section>";
       }
       return '<div class="sheet-beer"><div class="mark">' + markSvg(beer) + "</div><div><h3>" + name + "</h3>"
-        + style + factsRow + description + "</div></div>" + breweryBlock;
+        + specs + description + "</div></div>" + breweryBlock;
     }
 
     let sheetToken = 0;
 
-    async function openSheet(id) {
+    function paintSectionTitle(text) {
+      const label = text || "Beers";
+      const brew = lastData && lastData.brewery;
+      const id = brew ? String(brew.id || "") : "";
+      const linked = id.startsWith("n_") && (label.indexOf("Beers from ") === 0 || lastData.view === "tile");
+      if (!linked) {
+        titleEl.textContent = label;
+        return;
+      }
+      titleEl.innerHTML = breweryTitleButton(label, {
+        id: id,
+        docKey: String(brew.doc_key || ""),
+        name: String(brew.name || "")
+      });
+    }
+
+    function breweryTitleButton(label, link) {
+      const id = String((link && link.id) || "");
+      const docKey = String((link && link.docKey) || "");
+      const name = String((link && link.name) || label || "");
+      if (!id.startsWith("n_") && !docKey) return escapeHtml(label);
+      return '<button type="button" class="title-link" data-open-brewery="' + escapeHtml(id)
+        + '" data-brewery-key="' + escapeHtml(docKey)
+        + '" data-brewery-name="' + escapeHtml(name)
+        + '" aria-label="' + escapeHtml("Open " + (name || label)) + '">'
+        + escapeHtml(label) + "</button>";
+    }
+
+    function linkedBrewery(brewery, beer) {
+      const rawId = String((brewery && brewery.id) || "");
+      const docKey = rawId.startsWith("n_")
+        ? String((brewery && brewery.doc_key) || "")
+        : (rawId || String((brewery && brewery.doc_key) || ""));
+      const name = String((brewery && brewery.name) || (beer && beer.brewery) || "").trim();
+      if (rawId.startsWith("n_")) return { id: rawId, docKey: docKey, name: name };
+      const listBrew = lastData && lastData.brewery;
+      if (listBrew && String(listBrew.id || "").startsWith("n_")) {
+        const sameKey = docKey && String(listBrew.doc_key || "") === docKey;
+        const sameName = name && String(listBrew.name || "").trim().toLowerCase() === name.toLowerCase();
+        if (sameKey || sameName) {
+          return {
+            id: String(listBrew.id),
+            docKey: docKey || String(listBrew.doc_key || ""),
+            name: name || String(listBrew.name || "")
+          };
+        }
+      }
+      const knownIds = Object.keys(breweryNav);
+      for (let i = 0; i < knownIds.length; i++) {
+        const saved = breweryNav[knownIds[i]];
+        if (saved && docKey && saved.docKey === docKey) {
+          return { id: knownIds[i], docKey: docKey, name: name || saved.name || "" };
+        }
+      }
+      return { id: "", docKey: docKey, name: name };
+    }
+
+    function rememberBrewery(id, docKey, name) {
+      if (!id) return;
+      const saved = breweryNav[id];
+      breweryNav[id] = {
+        docKey: docKey || (saved && saved.docKey) || "",
+        name: name || (saved && saved.name) || "",
+        prior: saved ? (saved.prior || null) : ((onBeersList() || onBreweryTile()) ? null : (lastData || null)),
+        card: (saved && saved.card) || null
+      };
+    }
+
+    function tilePayload(card, picked) {
+      const name = String((card && card.name) || (picked && picked.name) || "Brewery");
+      const id = String((card && card.id) || "");
+      const row = Object.assign({}, card, { type: "Brewery", id: id, name: name });
+      return {
+        items: [row],
+        cards: [row],
+        entity: "Brewery",
+        title: name,
+        view: "tile",
+        brewery: {
+          id: id,
+          name: name,
+          doc_key: String(row.doc_key || (picked && picked.docKey) || "")
+        },
+        paged: false,
+        lede: "",
+        answer: "",
+        path: []
+      };
+    }
+
+    async function resolveBreweryButton(button, idAttr) {
+      let id = button.getAttribute(idAttr) || "";
+      const docKey = button.getAttribute("data-brewery-key") || "";
+      if (!id.startsWith("n_") && docKey) {
+        button.disabled = true;
+        try {
+          const res = await fetch("/api/brewery/key/" + encodeURIComponent(docKey));
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !String(data.id || "").startsWith("n_")) throw new Error("missing");
+          id = String(data.id);
+          button.setAttribute(idAttr, id);
+          if (!button.getAttribute("data-brewery-name") && data.name) {
+            button.setAttribute("data-brewery-name", String(data.name));
+          }
+        } catch (err) {
+          button.disabled = false;
+          return null;
+        }
+        button.disabled = false;
+      }
+      if (!id.startsWith("n_")) return null;
+      return {
+        id: id,
+        docKey: docKey,
+        name: button.getAttribute("data-brewery-name") || ""
+      };
+    }
+
+    async function openLinkedBrewery(button) {
+      const sheet = document.getElementById("sheet");
+      const generation = sheetToken;
+      const resolved = await resolveBreweryButton(button, "data-open-brewery");
+      if (!resolved) return;
+      if (button.closest("#sheet") && (!sheet || !sheet.open || generation !== sheetToken)) return;
+      rememberBrewery(resolved.id, resolved.docKey, resolved.name);
+      openSheet(resolved.id, "brewery");
+    }
+
+    async function openBreweryTile(button) {
+      const sheet = document.getElementById("sheet");
+      const generation = sheetToken;
+      const here = parseHash();
+      const resolved = await resolveBreweryButton(button, "data-brewery-tile");
+      if (!resolved) return;
+      if (button.closest("#sheet") && (!sheet || !sheet.open || generation !== sheetToken)) return;
+      if (here.view === "sheet" && here.kind === "beer" && !beerNav[here.id]) {
+        beerNav[here.id] = { prior: lastData };
+      }
+      rememberBrewery(resolved.id, resolved.docKey, resolved.name);
+      showBreweryTile(resolved.id, resolved.docKey, resolved.name, false);
+    }
+
+    async function showBreweryTile(id, docKey, breweryName, fromNav) {
+      const saved = breweryNav[id] || {};
+      if (!fromNav) {
+        breweryNav[id] = {
+          docKey: docKey || saved.docKey || "",
+          name: breweryName || saved.name || "",
+          prior: saved.prior || null,
+          card: saved.card || null
+        };
+        pushNav("brewery/" + encodeURIComponent(id) + "/tile");
+      } else if (!breweryNav[id]) {
+        breweryNav[id] = { docKey: docKey || "", name: breweryName || "", prior: null, card: null };
+      }
+      const picked = breweryNav[id];
+      sheetToken += 1;
+      silenceSheet();
+      const token = ++requestToken;
+      cancelRequest();
+      hideWait();
+      setAskButton("ask");
+      if (picked.card && String(picked.card.id || "") === id && picked.card.name) {
+        paint(tilePayload(picked.card, picked));
+        return;
+      }
+      paint(tilePayload({
+        id: id,
+        name: picked.name || breweryName || "Brewery",
+        type: "Brewery",
+        doc_key: picked.docKey || docKey || ""
+      }, picked));
+      try {
+        const res = await fetch("/api/brewery/" + encodeURIComponent(id));
+        const data = await res.json().catch(() => ({}));
+        if (token !== requestToken) return;
+        if (!res.ok || !data.item) return;
+        const item = data.item;
+        item.type = "Brewery";
+        if (!item.id) item.id = id;
+        picked.card = item;
+        if (item.name) picked.name = item.name;
+        if (item.doc_key) picked.docKey = item.doc_key;
+        paint(tilePayload(item, picked));
+      } catch (err) {
+        if (token !== requestToken) return;
+      }
+    }
+
+    async function openSheet(id, kind, fromNav) {
+      if (!fromNav) pushNav((kind === "brewery" ? "brewery/" : "beer/") + encodeURIComponent(id));
       const token = ++sheetToken;
       const sheet = document.getElementById("sheet");
       const body = document.getElementById("sheet-body");
-      body.innerHTML = '<p class="sheet-status">Opening…</p>';
-      sheet.setAttribute("aria-label", "Beer");
+      const brewery = kind === "brewery";
+      const known = lastCards.find((card) => String(card.id || "") === id);
+      if (known) {
+        sheet.setAttribute("aria-label", String(known.name || (brewery ? "Brewery" : "Beer")));
+        body.innerHTML = sheetHtml({ item: known });
+      } else {
+        body.innerHTML = '<p class="sheet-status">Opening…</p>';
+        sheet.setAttribute("aria-label", brewery ? "Brewery" : "Beer");
+      }
       if (!sheet.open) sheet.showModal();
       try {
-        const res = await fetch("/api/beer/" + encodeURIComponent(id));
+        const path = brewery ? "/api/brewery/" : "/api/beer/";
+        const res = await fetch(path + encodeURIComponent(id));
         const data = await res.json().catch(() => ({}));
         if (token !== sheetToken) return;
-        if (!res.ok) throw new Error("missing");
-        const beer = data.beer || data.item || {};
-        sheet.setAttribute("aria-label", String(beer.name || "Beer"));
-        body.innerHTML = sheetHtml(data);
+        if (!res.ok) {
+          if (known) {
+            sheet.setAttribute("aria-label", String(known.name || (brewery ? "Brewery" : "Beer")));
+            body.innerHTML = sheetHtml({ item: known });
+            return;
+          }
+          throw new Error("missing");
+        }
+        const beer = mergeItem(known, data.beer || data.item || {});
+        sheet.setAttribute("aria-label", String(beer.name || (brewery ? "Brewery" : "Beer")));
+        body.innerHTML = sheetHtml({ item: beer, brewery: data.brewery });
       } catch (err) {
         if (token !== sheetToken) return;
-        body.innerHTML = '<p class="sheet-status">That beer did not open.</p>';
+        if (known) {
+          body.innerHTML = sheetHtml({ item: known });
+          return;
+        }
+        body.innerHTML = '<p class="sheet-status">' + (brewery ? "That brewery did not open." : "That beer did not open.") + "</p>";
       }
     }
 
@@ -868,7 +1864,7 @@
         document.getElementById("ready").textContent = cfg.zeus_version ? ("Zeus " + cfg.zeus_version + " · ready") : "Zeus · ready";
         pourEnabled = cfg.pour_enabled === true;
         pourReason = String(cfg.pour_reason || "");
-        goEl.disabled = !pourEnabled;
+        setAskButton("ask");
         qEl.disabled = !pourEnabled;
         if (!pourEnabled) {
           document.getElementById("ready").textContent = pourReason || "Pour is off until an LLM key is in .env.";
@@ -878,8 +1874,16 @@
       }
     }
 
+    goEl.addEventListener("click", () => {
+      if (goEl.classList.contains("is-stop")) stopClick = true;
+    });
     document.getElementById("pour-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      if (stopClick) {
+        stopClick = false;
+        cancelRequest();
+        return;
+      }
       search();
     });
     cardsEl.addEventListener("click", (event) => {
@@ -887,9 +1891,37 @@
       if (!hit || !cardsEl.contains(hit)) return;
       const id = hit.dataset.id || "";
       if (!id.startsWith("n_")) return;
-      openSheet(id);
+      const article = hit.closest("article.card");
+      openSheet(id, (article && article.dataset.kind) || "");
+    });
+    document.getElementById("sheet").addEventListener("close", () => {
+      if (navSilent) return;
+      if (parseHash().view === "sheet") history.back();
+    });
+    window.addEventListener("popstate", () => {
+      applyNav();
+    });
+    document.querySelector(".section-head").addEventListener("click", (event) => {
+      const toBrewery = event.target.closest("[data-open-brewery]");
+      if (toBrewery) openLinkedBrewery(toBrewery);
     });
     document.getElementById("sheet").addEventListener("click", (event) => {
+      const tile = event.target.closest("[data-brewery-tile]");
+      if (tile) {
+        openBreweryTile(tile);
+        return;
+      }
+      const toBrewery = event.target.closest("[data-open-brewery]");
+      if (toBrewery) {
+        openLinkedBrewery(toBrewery);
+        return;
+      }
+      const beers = event.target.closest("[data-brewery-beers]");
+      if (beers) {
+        const id = beers.getAttribute("data-brewery-beers") || "";
+        if (id) showBreweryBeers(id, beers.getAttribute("data-brewery-key") || "", beers.getAttribute("data-brewery-name") || "");
+        return;
+      }
       if (event.target === event.currentTarget) event.currentTarget.close();
     });
     document.getElementById("pager").addEventListener("click", (event) => {
@@ -904,22 +1936,144 @@
       if (!button) return;
       const label = button.dataset.facet || "";
       if (!label) return;
-      qEl.value = label;
-      const match = CHIPS.find((chip) => chip.toLowerCase() === label.toLowerCase());
-      setChip(match || "");
-      search(label);
+      applyFacet(label);
     });
+
+    function readChats() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        return Array.isArray(raw) ? raw : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function writeChats(chats) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(chats.slice(0, 24)));
+      } catch (err) { /* storage can be full or blocked */ }
+    }
+
+    function rememberChat(query, data) {
+      const items = ((data && (data.items || data.cards)) || [])
+        .filter((card) => card && String(card.name || "").trim())
+        .map((card) => ({
+          id: card.id || "",
+          name: card.name || "",
+          type: card.type || "",
+          style: card.style || "",
+          category: card.category || "",
+          brewery: card.brewery || "",
+          description: card.description || "",
+          city: card.city || "",
+          state: card.state || "",
+          country: card.country || "",
+          abv: card.abv
+        }));
+      const chat = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        title: query,
+        at: Date.now(),
+        query: query,
+        lede: (data && data.lede) || "",
+        path: (data && data.path) || [],
+        entity: (data && data.entity) || "",
+        items: items
+      };
+      writeChats([chat].concat(readChats()));
+    }
+
+    function formatWhen(at) {
+      const when = new Date(at);
+      if (Number.isNaN(when.getTime())) return "";
+      return when.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+
+    function renderHistory() {
+      const chats = readChats();
+      if (!chats.length) {
+        historyListEl.innerHTML = '<p class="history-empty">No chats yet. Pour a question and it will show up here.</p>';
+        return;
+      }
+      historyListEl.innerHTML = chats.map((chat) => {
+        const title = escapeHtml(String(chat.title || chat.query || "Chat"));
+        const when = escapeHtml(formatWhen(chat.at));
+        const id = escapeHtml(String(chat.id || ""));
+        return '<button type="button" class="history-row" data-chat="' + id + '"><span class="history-title">' + title + '</span><span class="history-when">' + when + '</span></button>';
+      }).join("");
+    }
+
+    function restoreChat(id) {
+      const chat = readChats().find((item) => item.id === id);
+      if (!chat) return;
+      qEl.value = chat.query || "";
+      const match = CHIPS.find((label) => label.toLowerCase() === qEl.value.toLowerCase());
+      setChip(match || "");
+      clearThread();
+      if (qEl.value) pushYou(qEl.value);
+      pageIndex = 1;
+      rememberPage();
+      paint({
+        items: chat.items || [],
+        cards: chat.items || [],
+        lede: chat.lede || "",
+        path: chat.path || [],
+        entity: chat.entity || "",
+        paged: false
+      });
+      historyEl.close();
+      clearNavHash();
+    }
+
+    function newChat() {
+      qEl.value = "";
+      setChip("");
+      pageIndex = 1;
+      const url = new URL(location.href);
+      url.searchParams.delete("q");
+      url.searchParams.delete("page");
+      if (url.pathname.endsWith("/search")) url.pathname = url.pathname.slice(0, -"/search".length) || "/";
+      url.hash = "";
+      history.replaceState(null, "", url.pathname + url.search);
+      silenceSheet();
+      loadList();
+    }
+
+    document.getElementById("new-chat").addEventListener("click", newChat);
+    document.getElementById("history-open").addEventListener("click", () => {
+      renderHistory();
+      historyEl.showModal();
+    });
+    historyListEl.addEventListener("click", (event) => {
+      const row = event.target.closest("[data-chat]");
+      if (!row) return;
+      restoreChat(row.dataset.chat);
+    });
+    historyEl.addEventListener("click", (event) => {
+      if (event.target === historyEl) historyEl.close();
+    });
+
+    shuffleTrivia();
 
     async function start() {
       await loadConfig();
-      if (pageParams.get("q")) {
-        qEl.value = pageParams.get("q");
-        search(pageParams.get("q"));
-      } else {
-        const initialPage = Number(pageParams.get("page") || "1");
-        if (Number.isFinite(initialPage) && initialPage >= 1) pageIndex = Math.floor(initialPage);
-        loadList();
+      const boot = parseHash();
+      keepNav = true;
+      try {
+        if (pageParams.get("q")) {
+          qEl.value = pageParams.get("q");
+          await search(pageParams.get("q"));
+        } else if (boot.view !== "beers" && boot.view !== "tile") {
+          const initialPage = Number(pageParams.get("page") || "1");
+          if (Number.isFinite(initialPage) && initialPage >= 1) pageIndex = Math.floor(initialPage);
+          await loadList();
+        }
+      } finally {
+        keepNav = false;
       }
+      if (boot.view === "beers") await showBreweryBeers(boot.id, "", "", true);
+      else if (boot.view === "tile") await showBreweryTile(boot.id, "", "", true);
+      else if (boot.view === "sheet") await openSheet(boot.id, boot.kind, true);
     }
     start();
   </script>
