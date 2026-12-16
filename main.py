@@ -2023,7 +2023,11 @@ async def index() -> FileResponse:
     index_path = _static / "index.html"
     if not index_path.is_file():
         raise HTTPException(status_code=500, detail="static/index.html missing")
-    return FileResponse(index_path)
+    # no-transform keeps Cloudflare from injecting a second analytics beacon.
+    return FileResponse(
+        index_path,
+        headers={"Cache-Control": "public, max-age=0, must-revalidate, no-transform"},
+    )
 
 
 def main() -> None:
