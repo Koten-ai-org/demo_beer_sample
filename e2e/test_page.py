@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 from playwright.sync_api import expect
 
 from catalog import POUR_REASON, beer_items, config_payload, list_payload
@@ -27,25 +25,39 @@ def test_beers_render_cards_style_brewery_and_abv(page, stub) -> None:
     duvel = page.locator("article.card").filter(has_text="Duvel")
     expect(duvel.locator(".subline")).to_have_text("Belgian Strong Ale · Moortgat")
     expect(duvel.locator(".abv")).to_have_text("8.5% ABV")
-    zero = page.locator("article.card").filter(has_text="Sample Beer 2")
+    zero = page.locator("article.card").filter(
+        has=page.get_by_role("heading", name="Sample Beer 2", exact=True)
+    )
     expect(zero.locator(".abv")).to_have_count(0)
     assert any("/api/beers?limit=24" in url and "offset=" not in url for url in stub.urls)
 
 
-def test_breweries_hide_chips_and_show_place(page, stub) -> None:
+def test_fast_searches_and_facets_stay_on_the_rail(page, stub) -> None:
     page.goto("/")
-    page.locator("#mode-breweries").click()
-    expect(page.locator("#chips")).to_be_hidden()
-    expect(page.locator("#section-title")).to_have_text("Breweries")
-    expect(page.locator(".subline")).to_have_text("Breendonk, Antwerp, Belgium")
-    assert any("/api/breweries?" in url for url in stub.urls)
+    expect(page.locator("#chips")).to_be_visible()
+    expect(page.get_by_role("button", name="What beers are porters?", exact=True)).to_be_visible()
+    expect(page.locator("#facets button")).to_have_count(2)
+    ipa = page.locator("#facets button[aria-label='IPA, 23']")
+    expect(ipa).to_be_visible()
+    ipa.click()
+    expect(page.locator("#q")).to_have_value("")
+    expect(ipa).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("article.card").filter(has_text="Duvel")).to_be_hidden()
+    expect(
+        page.locator("article.card").filter(
+            has=page.get_by_role("heading", name="Sample Beer 2", exact=True)
+        )
+    ).to_be_visible()
+    expect(page.locator("#meta")).to_have_text("23 of 24 · IPA")
+    assert not any("/api/search?" in url for url in stub.urls)
+    assert not any("/api/breweries?" in url for url in stub.urls)
 
 
 def test_all_clears_the_box_and_reloads_the_list(page, stub) -> None:
     page.goto("/")
     expect(page.locator("article.card").first).to_be_visible()
     page.locator("#q").evaluate("(el) => { el.value = 'IPA'; }")
-    page.get_by_role("button", name="All", exact=True).click()
+    page.get_by_role("button", name="New chat", exact=True).click()
     expect(page.locator("#q")).to_have_value("")
     beers = [url for url in stub.urls if "/api/beers?" in url]
     assert len(beers) >= 2
@@ -57,9 +69,9 @@ def test_chip_and_pour_submit_the_box(page, stub) -> None:
     page.goto("/")
     expect(page.locator("#ready")).to_have_text("Zeus test · ready")
     expect(page.locator("#go")).to_be_enabled()
-    page.get_by_role("button", name="Porter", exact=True).click()
-    expect(page.locator("#q")).to_have_value("Porter")
-    porter = [url for url in stub.urls if "/api/search?" in url and "q=Porter" in url]
+    page.get_by_role("button", name="What beers are porters?", exact=True).click()
+    expect(page.locator("#q")).to_have_value("What beers are porters?")
+    porter = [url for url in stub.urls if "/api/search?" in url and "porters" in url]
     assert porter
     assert "entity=" not in porter[-1]
     page.locator("#q").fill("Duvel")
@@ -67,24 +79,51 @@ def test_chip_and_pour_submit_the_box(page, stub) -> None:
     duvel = [url for url in stub.urls if "/api/search?" in url and "q=Duvel" in url]
     assert duvel
     assert "entity=" not in duvel[-1]
+    expect(page.locator(".you").last).to_have_text("Duvel")
+    expect(page.locator("#answer")).to_have_text("Duvel")
     expect(page.locator(".subline")).to_contain_text("Breendonk, Belgium")
-    expect(page.locator("#mode-beers")).to_have_class(re.compile(r"\bon\b"))
+    expect(page.locator("#chips")).to_be_visible()
 
 
 def test_search_url_opens_duvel(page, stub) -> None:
     stub.config = config_payload(pour=True)
     page.goto("/search?q=Duvel")
     expect(page.locator("#q")).to_have_value("Duvel")
+    expect(page.locator(".you")).to_have_text("Duvel")
     expect(page.locator("article.card h3")).to_have_text("Duvel")
     assert any("/api/search?" in url and "q=Duvel" in url for url in stub.urls)
 
 
-def test_entity_query_opens_breweries(page, stub) -> None:
+def test_entity_query_stays_on_the_beer_list(page, stub) -> None:
     page.goto("/?entity=brewery")
-    expect(page.locator("#mode-breweries")).to_have_class(re.compile(r"\bon\b"))
-    expect(page.locator("#chips")).to_be_hidden()
-    expect(page.locator("article.card h3")).to_have_text("Moortgat")
-    assert any("/api/breweries?" in url for url in stub.urls)
+    expect(page.locator("#mode-beers, #mode-breweries")).to_have_count(0)
+    expect(page.locator("#chips")).to_be_visible()
+    expect(page.locator("#section-title")).to_have_text("Beers")
+    expect(page.locator("article.card h3").first).to_have_text("Duvel")
+    assert any("/api/beers?" in url for url in stub.urls)
+    assert not any("/api/breweries?" in url for url in stub.urls)
+
+
+def test_facet_filters_without_a_search(page, stub) -> None:
+    stub.config = config_payload(pour=True)
+    page.goto("/")
+    ipa = page.locator("#facets button[aria-label='IPA, 23']")
+    ipa.click()
+    expect(page.locator("#q")).to_have_value("")
+    expect(page.locator(".you")).to_have_count(0)
+    expect(ipa).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("article.card").filter(has_text="Duvel")).to_be_hidden()
+    assert not any("/api/search?" in url for url in stub.urls)
+    ipa.click()
+    expect(ipa).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("article.card").filter(has_text="Duvel")).to_be_visible()
+
+
+def test_github_links_the_repo(page, stub) -> None:
+    page.goto("/")
+    repo = "https://github.com/Koten-ai-org/demo_beer_sample"
+    expect(page.locator("a.github-badge")).to_have_attribute("href", repo)
+    expect(page.locator("a.github-hint")).to_have_attribute("href", repo)
 
 
 def test_next_asks_for_the_next_page_and_a_repeat_hides_it(page, stub) -> None:
@@ -143,11 +182,10 @@ def test_debug_keeps_the_toggle_and_traces_only_a_pour(page, stub) -> None:
     expect(page.locator("#debug-toggle")).to_be_visible()
     expect(page.locator("article.card").first).to_be_visible()
     expect(page.locator(".trace-card")).to_have_count(0)
-    page.locator("#mode-breweries").click()
-    expect(page.locator("article.card h3")).to_have_text("Moortgat")
+    page.get_by_role("button", name="New chat", exact=True).click()
+    expect(page.locator("article.card").first).to_be_visible()
     expect(page.locator(".trace-card")).to_have_count(0)
     assert "debug=true" in page.url
-    page.locator("#mode-beers").click()
     page.locator("#q").fill("Duvel")
     page.locator("#go").click()
     expect(page.locator(".trace-card")).to_have_text("Duvel")
@@ -167,6 +205,10 @@ def test_layout_at_desktop_and_mobile(page, browser, base_url, stub) -> None:
     assert page.locator(".search-row").evaluate(
         "el => getComputedStyle(el).flexDirection"
     ) == "row"
+    image = page.locator(".stage").evaluate(
+        "el => getComputedStyle(el, '::before').backgroundImage"
+    )
+    assert "hero.jpg" in image
 
     mobile = browser.new_context(
         viewport={"width": 390, "height": 844},
@@ -186,3 +228,32 @@ def test_layout_at_desktop_and_mobile(page, browser, base_url, stub) -> None:
         ) == "column"
     finally:
         mobile.close()
+
+
+def test_tile_opens_the_beer_and_its_brewery(page, stub) -> None:
+    items = beer_items()
+    items[0]["id"] = "n_duvel"
+    stub.beers = list_payload(items)
+    page.goto("/")
+    duvel = page.locator("article.card").filter(has_text="Duvel")
+    duvel.get_by_role("button", name="Open Duvel").click()
+    sheet = page.locator("#sheet")
+    expect(sheet).to_be_visible()
+    expect(sheet).to_contain_text("Duvel")
+    expect(sheet).to_contain_text("Belgian Strong Ale")
+    expect(sheet).to_contain_text("8.5% ABV")
+    expect(sheet).to_contain_text("A golden Belgian ale.")
+    expect(sheet.locator(".sheet-brewery")).to_contain_text("Duvel Moortgat")
+    expect(sheet.locator(".sheet-place")).to_have_text("Breendonk, Antwerp, Belgium")
+    expect(sheet).not_to_contain_text("IBU")
+    expect(sheet).not_to_contain_text("SRM")
+    expect(page.locator(".trace-card")).to_have_count(0)
+    assert any("/api/beer/n_duvel" in url for url in stub.urls)
+    page.locator("#sheet .sheet-close").click()
+    expect(sheet).to_be_hidden()
+    duvel.get_by_role("button", name="Open Duvel").click()
+    expect(sheet).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(sheet).to_be_hidden()
+    page.get_by_role("heading", name="Sample Beer 2", exact=True).click()
+    assert sum(1 for url in stub.urls if "/api/beer/" in url) == 2

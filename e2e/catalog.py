@@ -81,6 +81,33 @@ def list_payload(
     }
 
 
+def beer_detail_payload() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "path": ["get", "project"],
+        "beer": {
+            "id": "n_duvel",
+            "name": "Duvel",
+            "style": "Belgian Strong Ale",
+            "abv": 8.5,
+            "ibu": 0,
+            "srm": 0,
+            "description": "A golden Belgian ale.",
+            "brewery": "Duvel Moortgat",
+            "city": "Breendonk",
+            "state": "Antwerp",
+            "country": "Belgium",
+        },
+        "brewery": {
+            "id": "duvel_moortgat",
+            "name": "Duvel Moortgat",
+            "city": "Breendonk",
+            "state": "Antwerp",
+            "country": "Belgium",
+        },
+    }
+
+
 def search_payload() -> dict[str, Any]:
     item = {
         "name": "Duvel",
@@ -109,6 +136,7 @@ class Stub:
         self.beers: Any = list_payload(beer_items())
         self.breweries: Any = list_payload(brewery_items(), total=1)
         self.search: Any = search_payload()
+        self.beer: Any = beer_detail_payload()
 
     def install(self, page) -> None:
         page.route(
@@ -138,6 +166,8 @@ class Stub:
             payload = self._body(self.breweries, url)
         elif path == "/api/search":
             payload = self._body(self.search, url)
+        elif path.startswith("/api/beer/"):
+            payload = self._body(self.beer, url)
         else:
             raise AssertionError("unexpected API call " + url)
         route.fulfill(
