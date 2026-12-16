@@ -25,7 +25,9 @@ def test_beers_render_cards_style_brewery_and_abv(page, stub) -> None:
     duvel = page.locator("article.card").filter(has_text="Duvel")
     expect(duvel.locator(".subline")).to_have_text("Belgian Strong Ale · Moortgat")
     expect(duvel.locator(".abv")).to_have_text("8.5% ABV")
-    zero = page.locator("article.card").filter(has_text="Sample Beer 2")
+    zero = page.locator("article.card").filter(
+        has=page.get_by_role("heading", name="Sample Beer 2", exact=True)
+    )
     expect(zero.locator(".abv")).to_have_count(0)
     assert any("/api/beers?limit=24" in url and "offset=" not in url for url in stub.urls)
 
@@ -41,7 +43,11 @@ def test_fast_searches_and_facets_stay_on_the_rail(page, stub) -> None:
     expect(page.locator("#q")).to_have_value("")
     expect(ipa).to_have_attribute("aria-pressed", "true")
     expect(page.locator("article.card").filter(has_text="Duvel")).to_be_hidden()
-    expect(page.locator("article.card").filter(has_text="Sample Beer 2")).to_be_visible()
+    expect(
+        page.locator("article.card").filter(
+            has=page.get_by_role("heading", name="Sample Beer 2", exact=True)
+        )
+    ).to_be_visible()
     expect(page.locator("#meta")).to_have_text("23 of 24 · IPA")
     assert not any("/api/search?" in url for url in stub.urls)
     assert not any("/api/breweries?" in url for url in stub.urls)
